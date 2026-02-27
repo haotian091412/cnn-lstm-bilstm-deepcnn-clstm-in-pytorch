@@ -259,6 +259,26 @@ class Configurable(myconf):
     def init_weight_value(self):
         return self._config.getfloat("Model", "init_weight_value")
 
+    @property
+    def Transformer(self):
+        return self._config.getboolean("Model", "Transformer")
+
+    @property
+    def CNN_Transformer(self):
+        return self._config.getboolean("Model", "CNN_Transformer")
+
+    @property
+    def transformer_nhead(self):
+        return self._config.getint("Model", "transformer_nhead")
+
+    @property
+    def transformer_num_layers(self):
+        return self._config.getint("Model", "transformer_num_layers")
+
+    @property
+    def transformer_dim_feedforward(self):
+        return self._config.getint("Model", "transformer_dim_feedforward")
+
     # Optimizer
     @property
     def learning_rate(self):

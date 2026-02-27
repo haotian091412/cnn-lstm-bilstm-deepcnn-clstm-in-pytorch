@@ -28,6 +28,8 @@ from models.model_CNN_MUI import CNN_MUI
 from models.model_DeepCNN_MUI import DEEP_CNN_MUI
 from models.model_BiLSTM_1 import BiLSTM_1
 from models.model_HighWay_BiLSTM_1 import HighWay_BiLSTM_1
+from models.model_Transformer import TransformerEncoder
+from models.model_CNN_Transformer import CNN_Transformer
 import train_ALL_CNN
 import train_ALL_LSTM
 from DataLoader import mydatasets_self_five
@@ -312,6 +314,14 @@ def load_model():
             print("loading HighWay_BiLSTM_1 model......")
             model = HighWay_BiLSTM_1(config)
             shutil.copy("./models/model_HighWay_BiLSTM_1.py", "./snapshot/" + config.mulu)
+        elif config.Transformer:
+            print("loading Transformer model......")
+            model = TransformerEncoder(config)
+            shutil.copy("./models/model_Transformer.py", "./snapshot/" + config.mulu)
+        elif config.CNN_Transformer:
+            print("loading CNN_Transformer model......")
+            model = CNN_Transformer(config)
+            shutil.copy("./models/model_CNN_Transformer.py", "./snapshot/" + config.mulu)
         print(model)
     else:
         print('\nLoading model from [%s]...' % config.snapshot)
@@ -398,6 +408,12 @@ def start_train(model, train_iter, dev_iter, test_iter):
             model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
         elif config.HighWay_BiLSTM_1 is True:
             print("HighWay_BiLSTM_1 training start......")
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        elif config.Transformer:
+            print("Transformer training start......")
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        elif config.CNN_Transformer:
+            print("CNN_Transformer training start......")
             model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
         print("Model_count", model_count)
         resultlist = []
