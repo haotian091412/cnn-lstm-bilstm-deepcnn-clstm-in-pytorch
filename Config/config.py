@@ -193,6 +193,26 @@ class Configurable(myconf):
         return self._config.getboolean("Model", "CNN_BiGRU")
 
     @property
+    def Transformer(self):
+        return self._config.getboolean("Model", "Transformer")
+
+    @property
+    def CNN_Transformer(self):
+        return self._config.getboolean("Model", "CNN_Transformer")
+
+    @property
+    def transformer_hidden_dim(self):
+        return self._config.getint("Model", "transformer_hidden_dim")
+
+    @property
+    def transformer_layers(self):
+        return self._config.getint("Model", "transformer_layers")
+
+    @property
+    def transformer_heads(self):
+        return self._config.getint("Model", "transformer_heads")
+
+    @property
     def embed_dim(self):
         return self._config.getint("Model", "embed_dim")
 
