@@ -1,0 +1,16 @@
+================================================================================
+COMPARISON RESULTS: BiLSTM vs Transformer vs CNN+Transformer
+================================================================================
+
+Model                Test Acc     Dev Acc      Best Epoch   Params          Time(min)   
+-----------------------------------------------------------------------------------
+BiLSTM               85.6123      83.8303      1            4736852         1.25        
+Transformer          84.3493      82.3394      6            6411302         3.33        
+CNN+Transformer      84.0198      81.7661      4            6682202         5.62        
+
+Ranking by Test Accuracy:
+  1. BiLSTM: 85.6123%
+  2. Transformer: 84.3493%
+  3. CNN+Transformer: 84.0198%
+
+Best Model: BiLSTM with Test Accuracy: 85.6123%
