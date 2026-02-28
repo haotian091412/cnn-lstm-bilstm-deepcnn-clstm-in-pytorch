@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深度学习模型对比平台</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+
+        .card-title {
+            font-size: 1.4rem;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .icon {
+            font-size: 1.6rem;
+        }
+
+        /* 模型选择区域 */
+        .model-selection {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 30px;
+            align-items: center;
+        }
+
+        .model-box {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .model-box h3 {
+            color: #555;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .model-select {
+            width: 100%;
+            padding: 12px 15px;
+            font-size: 1rem;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .model-select:hover {
+            border-color: #667eea;
+        }
+
+        .model-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .vs-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .model-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: #666;
+            min-height: 60px;
+        }
+
+        /* 超参数区域 */
+        .hyperparams-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .param-item {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .param-item:hover {
+            border-color: #667eea;
+        }
+
+        .param-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .param-name {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .param-range {
+            font-size: 0.8rem;
+            color: #888;
+            background: #e9ecef;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .param-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .param-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .param-description {
+            font-size: 0.85rem;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        /* 按钮样式 */
+        .btn-container {
+            text-align: center;
+            margin-top: 25px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.1rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* 进度条 */
+        .progress-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .progress-item {
+            margin-bottom: 15px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .progress-bar {
+            height: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 5px;
+            transition: width 0.3s ease;
+        }
+
+        /* 结果对比区域 */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 25px;
+        }
+
+        .result-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .result-card h4 {
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .metrics-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .metrics-table th,
+        .metrics-table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .metrics-table th {
+            background: #667eea;
+            color: white;
+            font-weight: 600;
+        }
+
+        .metrics-table tr:hover {
+            background: #f0f0f0;
+        }
+
+        .metric-value {
+            font-weight: 600;
+        }
+
+        .model1-value {
+            color: #667eea;
+        }
+
+        .model2-value {
+            color: #764ba2;
+        }
+
+        .winner {
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        /* 图表容器 */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 25px;
+            margin-top: 25px;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .chart-title {
+            text-align: center;
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1rem;
+        }
+
+        /* 隐藏结果区域 */
+        #resultsSection {
+            display: none;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .model-selection {
+                grid-template-columns: 1fr;
+            }
+
+            .vs-badge {
+                margin: 10px auto;
+            }
+
+            .results-grid,
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 对比总结 */
+        .summary-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .summary-box h4 {
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .summary-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .summary-item {
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .summary-label {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .summary-value {
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔬 深度学习模型对比平台</h1>
+            <p>CNN、LSTM、BiLSTM、DeepCNN、CLSTM 等多种模型对比分析</p>
+        </div>
+
+        <!-- 模型选择区域 -->
+        <div class="card">
+            <h2 class="card-title">
+                <span class="icon">⚖️</span>
+                模型选择
+            </h2>
+            <div class="model-selection">
+                <div class="model-box">
+                    <h3>原始模型</h3>
+                    <select id="model1" class="model-select">
+                        <option value="">请选择模型</option>
+                        {% for model in models %}
+                        <option value="{{ model.id }}">{{ model.name }} - {{ model.description }}</option>
+                        {% endfor %}
+                    </select>
+                    <div id="model1Info" class="model-info">
+                        请选择要对比的原始模型
+                    </div>
+                </div>
+                
+                <div class="vs-badge">VS</div>
+                
+                <div class="model-box">
+                    <h3>对比模型</h3>
+                    <select id="model2" class="model-select">
+                        <option value="">请选择模型</option>
+                        {% for model in models %}
+                        <option value="{{ model.id }}">{{ model.name }} - {{ model.description }}</option>
+                        {% endfor %}
+                    </select>
+                    <div id="model2Info" class="model-info">
+                        请选择要对比的对比模型
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 超参数设置区域 -->
+        <div class="card">
+            <h2 class="card-title">
+                <span class="icon">⚙️</span>
+                超参数设置
+            </h2>
+            <div class="hyperparams-grid">
+                {% for key, param in hyperparameters.items() %}
+                <div class="param-item">
+                    <div class="param-label">
+                        <span class="param-name">{{ param.name }}</span>
+                        <span class="param-range">{{ param.min }} - {{ param.max }}</span>
+                    </div>
+                    <input type="number" 
+                           id="{{ key }}" 
+                           class="param-input"
+                           value="{{ param.default }}"
+                           min="{{ param.min }}"
+                           max="{{ param.max }}"
+                           step="{{ param.step }}">
+                    <div class="param-description">{{ param.description }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <div class="btn-container">
+                <button id="startBtn" class="btn-primary" onclick="startComparison()">
+                    🚀 开始对比实验
+                </button>
+            </div>
+
+            <!-- 进度条 -->
+            <div id="progressContainer" class="progress-container">
+                <div class="progress-item">
+                    <div class="progress-label">
+                        <span id="progressLabel1">模型1训练中...</span>
+                        <span id="progressPercent1">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progressBar1" class="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="progress-item">
+                    <div class="progress-label">
+                        <span id="progressLabel2">模型2训练中...</span>
+                        <span id="progressPercent2">0%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progressBar2" class="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果对比区域 -->
+        <div id="resultsSection" class="card">
+            <h2 class="card-title">
+                <span class="icon">📊</span>
+                训练结果对比
+            </h2>
+            
+            <!-- 指标对比表 -->
+            <div class="results-grid">
+                <div class="result-card">
+                    <h4>📈 准确率对比 (%)</h4>
+                    <table class="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>数据集</th>
+                                <th id="tableModel1Name">模型1</th>
+                                <th id="tableModel2Name">模型2</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>训练集</td>
+                                <td id="trainAcc1" class="metric-value model1-value">-</td>
+                                <td id="trainAcc2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>验证集</td>
+                                <td id="devAcc1" class="metric-value model1-value">-</td>
+                                <td id="devAcc2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>测试集</td>
+                                <td id="testAcc1" class="metric-value model1-value">-</td>
+                                <td id="testAcc2" class="metric-value model2-value">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="result-card">
+                    <h4>🎯 其他指标对比</h4>
+                    <table class="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>指标</th>
+                                <th id="metricModel1Name">模型1</th>
+                                <th id="metricModel2Name">模型2</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>精确率 (Precision)</td>
+                                <td id="precision1" class="metric-value model1-value">-</td>
+                                <td id="precision2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>召回率 (Recall)</td>
+                                <td id="recall1" class="metric-value model1-value">-</td>
+                                <td id="recall2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>F1分数</td>
+                                <td id="f1score1" class="metric-value model1-value">-</td>
+                                <td id="f1score2" class="metric-value model2-value">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="result-card">
+                    <h4>⏱️ 训练效率对比</h4>
+                    <table class="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>指标</th>
+                                <th id="effModel1Name">模型1</th>
+                                <th id="effModel2Name">模型2</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>训练时间 (秒)</td>
+                                <td id="trainTime1" class="metric-value model1-value">-</td>
+                                <td id="trainTime2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>收敛轮数</td>
+                                <td id="convergeEpoch1" class="metric-value model1-value">-</td>
+                                <td id="convergeEpoch2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>每轮时间 (秒)</td>
+                                <td id="epochTime1" class="metric-value model1-value">-</td>
+                                <td id="epochTime2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>模型参数量</td>
+                                <td id="params1" class="metric-value model1-value">-</td>
+                                <td id="params2" class="metric-value model2-value">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="result-card">
+                    <h4>📉 损失值对比</h4>
+                    <table class="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>数据集</th>
+                                <th id="lossModel1Name">模型1</th>
+                                <th id="lossModel2Name">模型2</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>训练集 Loss</td>
+                                <td id="trainLoss1" class="metric-value model1-value">-</td>
+                                <td id="trainLoss2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>验证集 Loss</td>
+                                <td id="devLoss1" class="metric-value model1-value">-</td>
+                                <td id="devLoss2" class="metric-value model2-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>测试集 Loss</td>
+                                <td id="testLoss1" class="metric-value model1-value">-</td>
+                                <td id="testLoss2" class="metric-value model2-value">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h4 class="chart-title">📈 准确率变化曲线</h4>
+                    <canvas id="accuracyChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h4 class="chart-title">📉 损失值变化曲线</h4>
+                    <canvas id="lossChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 对比总结 -->
+            <div class="summary-box">
+                <h4>🏆 对比总结</h4>
+                <div class="summary-content">
+                    <div class="summary-item">
+                        <div class="summary-label">最佳测试准确率</div>
+                        <div id="bestAccuracy" class="summary-value">-</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">最快训练速度</div>
+                        <div id="fastestTraining" class="summary-value">-</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">最少参数量</div>
+                        <div id="leastParams" class="summary-value">-</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">推荐模型</div>
+                        <div id="recommendedModel" class="summary-value">-</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模型信息
+        const modelInfo = {
+            'CNN': '标准卷积神经网络，适合文本分类任务',
+            'HighWay_CNN': '带HighWay连接的CNN，缓解梯度消失问题',
+            'CNN_MUI': '多输入CNN，可处理多种特征',
+            'DEEP_CNN': '深层CNN，具有更强的特征提取能力',
+            'DEEP_CNN_MUI': '深层多输入CNN，结合深度和多输入优势',
+            'LSTM': '长短期记忆网络，适合序列建模',
+            'GRU': '门控循环单元，LSTM的简化版本',
+            'BiLSTM': '双向LSTM，同时考虑前后文信息',
+            'BiLSTM_1': '简化版双向LSTM，参数量更少',
+            'HighWay_BiLSTM_1': '带HighWay连接的BiLSTM',
+            'CNN_LSTM': 'CNN+LSTM混合模型，结合局部和序列特征',
+            'CNN_BiLSTM': 'CNN+BiLSTM混合模型',
+            'CLSTM': '卷积LSTM，结合卷积和LSTM优势',
+            'CBiLSTM': '卷积双向LSTM',
+            'CGRU': '卷积GRU',
+            'BiGRU': '双向GRU',
+            'CNN_BiGRU': 'CNN+BiGRU混合模型'
+        };
+
+        // 更新模型信息
+        document.getElementById('model1').addEventListener('change', function() {
+            const info = modelInfo[this.value] || '请选择要对比的原始模型';
+            document.getElementById('model1Info').textContent = info;
+        });
+
+        document.getElementById('model2').addEventListener('change', function() {
+            const info = modelInfo[this.value] || '请选择要对比的对比模型';
+            document.getElementById('model2Info').textContent = info;
+        });
+
+        let currentExpId = null;
+        let accuracyChart = null;
+        let lossChart = null;
+
+        function startComparison() {
+            const model1 = document.getElementById('model1').value;
+            const model2 = document.getElementById('model2').value;
+
+            if (!model1 || !model2) {
+                alert('请选择两个模型进行对比！');
+                return;
+            }
+
+            if (model1 === model2) {
+                alert('请选择两个不同的模型进行对比！');
+                return;
+            }
+
+            // 获取超参数
+            const hyperparameters = {
+                learning_rate: parseFloat(document.getElementById('learning_rate').value),
+                epochs: parseInt(document.getElementById('epochs').value),
+                batch_size: parseInt(document.getElementById('batch_size').value),
+                dropout: parseFloat(document.getElementById('dropout').value),
+                dropout_embed: parseFloat(document.getElementById('dropout_embed').value),
+                weight_decay: parseFloat(document.getElementById('weight_decay').value),
+                clip_max_norm: parseFloat(document.getElementById('clip_max_norm').value),
+                min_freq: parseInt(document.getElementById('min_freq').value),
+                log_interval: parseInt(document.getElementById('log_interval').value),
+                test_interval: parseInt(document.getElementById('test_interval').value)
+            };
+
+            // 禁用按钮并显示进度
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> 训练中...';
+            document.getElementById('progressContainer').style.display = 'block';
+            document.getElementById('resultsSection').style.display = 'none';
+
+            // 发送请求
+            fetch('/api/start_experiment', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model1: model1,
+                    model2: model2,
+                    hyperparameters: hyperparameters
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentExpId = data.experiment_id;
+                    pollStatus(model1, model2);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                btn.disabled = false;
+                btn.innerHTML = '🚀 开始对比实验';
+            });
+        }
+
+        function pollStatus(model1, model2) {
+            const interval = setInterval(() => {
+                fetch(`/api/experiment_status/${currentExpId}`)
+                .then(response => response.json())
+                .then(data => {
+                    // 更新进度条
+                    document.getElementById('progressBar1').style.width = data.model1_progress + '%';
+                    document.getElementById('progressPercent1').textContent = data.model1_progress + '%';
+                    document.getElementById('progressBar2').style.width = data.model2_progress + '%';
+                    document.getElementById('progressPercent2').textContent = data.model2_progress + '%';
+
+                    if (data.model1_progress >= 100 && data.model2_progress >= 100) {
+                        clearInterval(interval);
+                        setTimeout(() => {
+                            showResults(model1, model2);
+                        }, 500);
+                    }
+                });
+            }, 500);
+        }
+
+        function showResults(model1, model2) {
+            fetch(`/api/experiment_results/${currentExpId}`)
+            .then(response => response.json())
+            .then(data => {
+                const results = data.results;
+                
+                // 更新模型名称
+                document.getElementById('tableModel1Name').textContent = model1;
+                document.getElementById('tableModel2Name').textContent = model2;
+                document.getElementById('metricModel1Name').textContent = model1;
+                document.getElementById('metricModel2Name').textContent = model2;
+                document.getElementById('effModel1Name').textContent = model1;
+                document.getElementById('effModel2Name').textContent = model2;
+                document.getElementById('lossModel1Name').textContent = model1;
+                document.getElementById('lossModel2Name').textContent = model2;
+
+                // 更新准确率
+                document.getElementById('trainAcc1').textContent = results.model1.train_accuracy.toFixed(2);
+                document.getElementById('devAcc1').textContent = results.model1.dev_accuracy.toFixed(2);
+                document.getElementById('testAcc1').textContent = results.model1.test_accuracy.toFixed(2);
+                document.getElementById('trainAcc2').textContent = results.model2.train_accuracy.toFixed(2);
+                document.getElementById('devAcc2').textContent = results.model2.dev_accuracy.toFixed(2);
+                document.getElementById('testAcc2').textContent = results.model2.test_accuracy.toFixed(2);
+
+                // 更新其他指标
+                document.getElementById('precision1').textContent = results.model1.precision.toFixed(4);
+                document.getElementById('recall1').textContent = results.model1.recall.toFixed(4);
+                document.getElementById('f1score1').textContent = results.model1.f1_score.toFixed(4);
+                document.getElementById('precision2').textContent = results.model2.precision.toFixed(4);
+                document.getElementById('recall2').textContent = results.model2.recall.toFixed(4);
+                document.getElementById('f1score2').textContent = results.model2.f1_score.toFixed(4);
+
+                // 更新效率指标
+                document.getElementById('trainTime1').textContent = results.model1.training_time.toFixed(2);
+                document.getElementById('convergeEpoch1').textContent = results.model1.convergence_epoch;
+                document.getElementById('epochTime1').textContent = results.model1.per_epoch_time.toFixed(2);
+                document.getElementById('params1').textContent = results.model1.model_params.toLocaleString();
+                document.getElementById('trainTime2').textContent = results.model2.training_time.toFixed(2);
+                document.getElementById('convergeEpoch2').textContent = results.model2.convergence_epoch;
+                document.getElementById('epochTime2').textContent = results.model2.per_epoch_time.toFixed(2);
+                document.getElementById('params2').textContent = results.model2.model_params.toLocaleString();
+
+                // 更新损失值
+                document.getElementById('trainLoss1').textContent = results.model1.train_loss.toFixed(4);
+                document.getElementById('devLoss1').textContent = results.model1.dev_loss.toFixed(4);
+                document.getElementById('testLoss1').textContent = results.model1.test_loss.toFixed(4);
+                document.getElementById('trainLoss2').textContent = results.model2.train_loss.toFixed(4);
+                document.getElementById('devLoss2').textContent = results.model2.dev_loss.toFixed(4);
+                document.getElementById('testLoss2').textContent = results.model2.test_loss.toFixed(4);
+
+                // 高亮优胜者
+                highlightWinners(results, model1, model2);
+
+                // 绘制图表
+                drawCharts(results, model1, model2);
+
+                // 显示结果区域
+                document.getElementById('resultsSection').style.display = 'block';
+
+                // 恢复按钮
+                const btn = document.getElementById('startBtn');
+                btn.disabled = false;
+                btn.innerHTML = '🚀 开始对比实验';
+                document.getElementById('progressContainer').style.display = 'none';
+
+                // 滚动到结果区域
+                document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+            });
+        }
+
+        function highlightWinners(results, model1, model2) {
+            // 测试准确率
+            const testAcc1 = results.model1.test_accuracy;
+            const testAcc2 = results.model2.test_accuracy;
+            document.getElementById('testAcc1').parentElement.classList.toggle('winner', testAcc1 > testAcc2);
+            document.getElementById('testAcc2').parentElement.classList.toggle('winner', testAcc2 > testAcc1);
+
+            // F1分数
+            const f1_1 = results.model1.f1_score;
+            const f1_2 = results.model2.f1_score;
+            document.getElementById('f1score1').parentElement.classList.toggle('winner', f1_1 > f1_2);
+            document.getElementById('f1score2').parentElement.classList.toggle('winner', f1_2 > f1_1);
+
+            // 训练时间（越小越好）
+            const time1 = results.model1.training_time;
+            const time2 = results.model2.training_time;
+            document.getElementById('trainTime1').parentElement.classList.toggle('winner', time1 < time2);
+            document.getElementById('trainTime2').parentElement.classList.toggle('winner', time2 < time1);
+
+            // 更新总结
+            const bestAcc = testAcc1 > testAcc2 ? model1 : model2;
+            const fastest = time1 < time2 ? model1 : model2;
+            const leastParams = results.model1.model_params < results.model2.model_params ? model1 : model2;
+            
+            // 综合评分
+            let score1 = 0, score2 = 0;
+            if (testAcc1 > testAcc2) score1++; else score2++;
+            if (f1_1 > f1_2) score1++; else score2++;
+            if (time1 < time2) score1++; else score2++;
+            if (results.model1.model_params < results.model2.model_params) score1++; else score2++;
+            const recommended = score1 > score2 ? model1 : model2;
+
+            document.getElementById('bestAccuracy').textContent = bestAcc;
+            document.getElementById('fastestTraining').textContent = fastest;
+            document.getElementById('leastParams').textContent = leastParams;
+            document.getElementById('recommendedModel').textContent = recommended;
+        }
+
+        function drawCharts(results, model1, model2) {
+            // 销毁旧图表
+            if (accuracyChart) accuracyChart.destroy();
+            if (lossChart) lossChart.destroy();
+
+            // 准确率图表
+            const accCtx = document.getElementById('accuracyChart').getContext('2d');
+            accuracyChart = new Chart(accCtx, {
+                type: 'line',
+                data: {
+                    labels: results.model1.history.epochs,
+                    datasets: [
+                        {
+                            label: model1 + ' 训练准确率',
+                            data: results.model1.history.train_acc,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: model1 + ' 验证准确率',
+                            data: results.model1.history.dev_acc,
+                            borderColor: '#764ba2',
+                            backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        },
+                        {
+                            label: model2 + ' 训练准确率',
+                            data: results.model2.history.train_acc,
+                            borderColor: '#f093fb',
+                            backgroundColor: 'rgba(240, 147, 251, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: model2 + ' 验证准确率',
+                            data: results.model2.history.dev_acc,
+                            borderColor: '#f5576c',
+                            backgroundColor: 'rgba(245, 87, 108, 0.1)',
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Epoch'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: '准确率 (%)'
+                            },
+                            min: 0,
+                            max: 100
+                        }
+                    }
+                }
+            });
+
+            // 损失值图表
+            const lossCtx = document.getElementById('lossChart').getContext('2d');
+            lossChart = new Chart(lossCtx, {
+                type: 'line',
+                data: {
+                    labels: results.model1.history.epochs,
+                    datasets: [
+                        {
+                            label: model1 + ' 训练损失',
+                            data: results.model1.history.train_loss,
+                            borderColor: '#667eea',
+                            backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: model1 + ' 验证损失',
+                            data: results.model1.history.dev_loss,
+                            borderColor: '#764ba2',
+                            backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        },
+                        {
+                            label: model2 + ' 训练损失',
+                            data: results.model2.history.train_loss,
+                            borderColor: '#f093fb',
+                            backgroundColor: 'rgba(240, 147, 251, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: model2 + ' 验证损失',
+                            data: results.model2.history.dev_loss,
+                            borderColor: '#f5576c',
+                            backgroundColor: 'rgba(245, 87, 108, 0.1)',
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Epoch'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: '损失值'
+                            },
+                            min: 0
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
