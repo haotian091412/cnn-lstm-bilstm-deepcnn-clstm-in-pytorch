@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深度学习模型对比平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+        }
+        .loading {
+            display: none;
+        }
+        .loading.active {
+            display: flex;
+        }
+        .result-section {
+            display: none;
+        }
+        .result-section.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- 头部 -->
+    <header class="gradient-bg text-white py-6 shadow-lg">
+        <div class="container mx-auto px-4">
+            <h1 class="text-3xl font-bold text-center">深度学习模型对比平台</h1>
+            <p class="text-center mt-2 text-purple-100">CNN、LSTM、BiLSTM等模型性能对比分析</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- 模型选择区域 -->
+        <section class="bg-white rounded-xl card-shadow p-6 mb-8">
+            <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="w-1 h-6 bg-purple-600 mr-3 rounded"></span>
+                选择模型进行对比
+            </h2>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">原始模型</label>
+                    <select id="model1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        {% for model in models %}
+                        <option value="{{ model }}">{{ model }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">对比模型</label>
+                    <select id="model2" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                        {% for model in models %}
+                        <option value="{{ model }}" {% if loop.index == 2 %}selected{% endif %}>{{ model }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- 超参数输入区域 -->
+        <section class="bg-white rounded-xl card-shadow p-6 mb-8">
+            <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                <span class="w-1 h-6 bg-purple-600 mr-3 rounded"></span>
+                超参数配置
+            </h2>
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {% for name, config in hyperparams.items() %}
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        {{ name }}
+                        <span class="text-xs text-gray-500 block">{{ config.suggestion }}</span>
+                    </label>
+                    <input type="{{ config.type }}" 
+                           id="{{ name }}" 
+                           value="{{ config.default }}"
+                           min="{{ config.min }}"
+                           max="{{ config.max }}"
+                           step="{{ 0.0001 if config.type == 'float' else 1 }}"
+                           class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- 开始按钮 -->
+        <section class="text-center mb-8">
+            <button id="startBtn" class="gradient-bg text-white px-12 py-4 rounded-full font-bold text-lg hover:opacity-90 transition-opacity shadow-lg">
+                开始对比实验
+            </button>
+            <div id="loading" class="loading justify-center items-center mt-4">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+                <span class="ml-3 text-gray-600">正在训练模型...</span>
+            </div>
+        </section>
+
+        <!-- 结果展示区域 -->
+        <section id="resultSection" class="result-section">
+            <!-- 指标对比卡片 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white rounded-xl card-shadow p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4" id="model1Name">模型1</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                            <span class="text-gray-600">准确率</span>
+                            <span class="font-bold text-blue-600" id="model1Acc">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+                            <span class="text-gray-600">精确率</span>
+                            <span class="font-bold text-green-600" id="model1Precision">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-yellow-50 rounded-lg">
+                            <span class="text-gray-600">召回率</span>
+                            <span class="font-bold text-yellow-600" id="model1Recall">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-purple-50 rounded-lg">
+                            <span class="text-gray-600">F1分数</span>
+                            <span class="font-bold text-purple-600" id="model1F1">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-red-50 rounded-lg">
+                            <span class="text-gray-600">训练时间</span>
+                            <span class="font-bold text-red-600" id="model1Time">-</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl card-shadow p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4" id="model2Name">模型2</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                            <span class="text-gray-600">准确率</span>
+                            <span class="font-bold text-blue-600" id="model2Acc">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+                            <span class="text-gray-600">精确率</span>
+                            <span class="font-bold text-green-600" id="model2Precision">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-yellow-50 rounded-lg">
+                            <span class="text-gray-600">召回率</span>
+                            <span class="font-bold text-yellow-600" id="model2Recall">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-purple-50 rounded-lg">
+                            <span class="text-gray-600">F1分数</span>
+                            <span class="font-bold text-purple-600" id="model2F1">-</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-red-50 rounded-lg">
+                            <span class="text-gray-600">训练时间</span>
+                            <span class="font-bold text-red-600" id="model2Time">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <div class="bg-white rounded-xl card-shadow p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">准确率对比图</h3>
+                    <canvas id="accChart"></canvas>
+                </div>
+                <div class="bg-white rounded-xl card-shadow p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4">损失函数对比图</h3>
+                    <canvas id="lossChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 雷达图 -->
+            <div class="bg-white rounded-xl card-shadow p-6 mb-8">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">综合性能雷达图</h3>
+                <div class="max-w-2xl mx-auto">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 详细对比表格 -->
+            <div class="bg-white rounded-xl card-shadow p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4">详细指标对比</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="px-4 py-3">指标</th>
+                                <th class="px-4 py-3" id="tableModel1">模型1</th>
+                                <th class="px-4 py-3" id="tableModel2">模型2</th>
+                                <th class="px-4 py-3">最优模型</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparisonTable">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p>深度学习模型对比平台 © 2024</p>
+        </div>
+    </footer>
+
+    <script>
+        let accChart, lossChart, radarChart;
+
+        document.getElementById('startBtn').addEventListener('click', function() {
+            const model1 = document.getElementById('model1').value;
+            const model2 = document.getElementById('model2').value;
+
+            if (model1 === model2) {
+                alert('请选择不同的模型进行对比');
+                return;
+            }
+
+            const params = {
+                learning_rate: parseFloat(document.getElementById('learning_rate').value),
+                batch_size: parseInt(document.getElementById('batch_size').value),
+                epochs: parseInt(document.getElementById('epochs').value),
+                embed_dim: parseInt(document.getElementById('embed_dim').value),
+                dropout: parseFloat(document.getElementById('dropout').value),
+                lstm_hidden_dim: parseInt(document.getElementById('lstm_hidden_dim').value),
+                lstm_num_layers: parseInt(document.getElementById('lstm_num_layers').value),
+                kernel_num: parseInt(document.getElementById('kernel_num').value)
+            };
+
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('startBtn').disabled = true;
+
+            fetch('/compare', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    model1: model1,
+                    model2: model2,
+                    params: params
+                })
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                return response.text();
+            })
+            .then(text => {
+                console.log('Response text:', text);
+                try {
+                    const data = JSON.parse(text);
+                    displayResults(data);
+                    document.getElementById('loading').classList.remove('active');
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('resultSection').classList.add('active');
+                } catch (e) {
+                    console.error('JSON parse error:', e);
+                    alert('对比实验失败：数据解析错误');
+                    document.getElementById('loading').classList.remove('active');
+                    document.getElementById('startBtn').disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Fetch error:', error);
+                alert('对比实验失败，请重试: ' + error.message);
+                document.getElementById('loading').classList.remove('active');
+                document.getElementById('startBtn').disabled = false;
+            });
+        });
+
+        function displayResults(data) {
+            const m1 = data.model1;
+            const m2 = data.model2;
+
+            document.getElementById('model1Name').textContent = m1.name;
+            document.getElementById('model2Name').textContent = m2.name;
+            document.getElementById('tableModel1').textContent = m1.name;
+            document.getElementById('tableModel2').textContent = m2.name;
+
+            document.getElementById('model1Acc').textContent = m1.accuracy + '%';
+            document.getElementById('model1Precision').textContent = m1.precision + '%';
+            document.getElementById('model1Recall').textContent = m1.recall + '%';
+            document.getElementById('model1F1').textContent = m1.f1_score + '%';
+            document.getElementById('model1Time').textContent = m1.train_time + 's';
+
+            document.getElementById('model2Acc').textContent = m2.accuracy + '%';
+            document.getElementById('model2Precision').textContent = m2.precision + '%';
+            document.getElementById('model2Recall').textContent = m2.recall + '%';
+            document.getElementById('model2F1').textContent = m2.f1_score + '%';
+            document.getElementById('model2Time').textContent = m2.train_time + 's';
+
+            updateComparisonTable(m1, m2);
+            updateCharts(m1, m2);
+        }
+
+        function updateComparisonTable(m1, m2) {
+            const metrics = [
+                { name: '准确率', m1: m1.accuracy, m2: m2.accuracy, higher: true },
+                { name: '精确率', m1: m1.precision, m2: m2.precision, higher: true },
+                { name: '召回率', m1: m1.recall, m2: m2.recall, higher: true },
+                { name: 'F1分数', m1: m1.f1_score, m2: m2.f1_score, higher: true },
+                { name: '训练时间(s)', m1: m1.train_time, m2: m2.train_time, higher: false }
+            ];
+
+            const tbody = document.getElementById('comparisonTable');
+            tbody.innerHTML = '';
+
+            metrics.forEach(metric => {
+                const row = document.createElement('tr');
+                row.className = 'border-b';
+                
+                const best = metric.higher ? 
+                    (metric.m1 > metric.m2 ? m1.name : m2.name) :
+                    (metric.m1 < metric.m2 ? m1.name : m2.name);
+
+                row.innerHTML = `
+                    <td class="px-4 py-3 font-medium">${metric.name}</td>
+                    <td class="px-4 py-3">${metric.m1}</td>
+                    <td class="px-4 py-3">${metric.m2}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-sm">${best}</span>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function updateCharts(m1, m2) {
+            const epochs = Array.from({length: m1.acc_history.length}, (_, i) => i + 1);
+
+            if (accChart) accChart.destroy();
+            if (lossChart) lossChart.destroy();
+            if (radarChart) radarChart.destroy();
+
+            accChart = new Chart(document.getElementById('accChart'), {
+                type: 'line',
+                data: {
+                    labels: epochs,
+                    datasets: [
+                        {
+                            label: m1.name,
+                            data: m1.acc_history,
+                            borderColor: 'rgb(99, 102, 241)',
+                            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: m2.name,
+                            data: m2.acc_history,
+                            borderColor: 'rgb(249, 115, 22)',
+                            backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: { title: { display: true, text: '准确率 (%)' } },
+                        x: { title: { display: true, text: 'Epoch' } }
+                    }
+                }
+            });
+
+            lossChart = new Chart(document.getElementById('lossChart'), {
+                type: 'line',
+                data: {
+                    labels: epochs,
+                    datasets: [
+                        {
+                            label: m1.name,
+                            data: m1.loss_history,
+                            borderColor: 'rgb(239, 68, 68)',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: m2.name,
+                            data: m2.loss_history,
+                            borderColor: 'rgb(34, 197, 94)',
+                            backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: { title: { display: true, text: 'Loss' } },
+                        x: { title: { display: true, text: 'Epoch' } }
+                    }
+                }
+            });
+
+            radarChart = new Chart(document.getElementById('radarChart'), {
+                type: 'radar',
+                data: {
+                    labels: ['准确率', '精确率', '召回率', 'F1分数', '训练效率'],
+                    datasets: [
+                        {
+                            label: m1.name,
+                            data: [m1.accuracy, m1.precision, m1.recall, m1.f1_score, Math.max(0, 100 - m1.train_time / 5)],
+                            borderColor: 'rgb(99, 102, 241)',
+                            backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                            borderWidth: 2
+                        },
+                        {
+                            label: m2.name,
+                            data: [m2.accuracy, m2.precision, m2.recall, m2.f1_score, Math.max(0, 100 - m2.train_time / 5)],
+                            borderColor: 'rgb(249, 115, 22)',
+                            backgroundColor: 'rgba(249, 115, 22, 0.2)',
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
