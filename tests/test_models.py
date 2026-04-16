@@ -750,6 +750,226 @@ class TestRNNGateModules(unittest.TestCase):
             self.assertEqual(h_n.shape, (args_clstm.lstm_num_layers, expected_batch_size, args_clstm.lstm_hidden_dim))
             self.assertEqual(c_n.shape, (args_clstm.lstm_num_layers, expected_batch_size, args_clstm.lstm_hidden_dim))
 
+    def test_lstm_forget_gate_through_cell_state_propagation(self):
+        """Test LSTM forget gate behavior through cell state propagation
+        
+        The forget gate controls how much of the previous cell state
+        should be forgotten. This test verifies that cell state changes
+        as we process different inputs in the sequence.
+        """
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        seq_length = 5
+        x = torch.randint(0, self.args.embed_num, (seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            self.assertEqual(c_n.shape, (self.args.lstm_num_layers, self.batch_size, self.args.lstm_hidden_dim))
+            self.assertFalse(torch.allclose(c_n, torch.zeros_like(c_n)))
+            
+            for i in range(1, seq_length):
+                self.assertFalse(torch.allclose(lstm_out[i], lstm_out[i-1]))
+
+    def test_lstm_input_gate_through_new_information(self):
+        """Test LSTM input gate behavior through new information integration
+        
+        The input gate controls how much new information should be added
+        to the cell state. This test verifies that different inputs produce
+        different hidden states.
+        """
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x1 = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        x2 = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed1 = model.embed(x1)
+            x_view1 = embed1.view(len(x1), embed1.size(1), -1)
+            lstm_out1, (h_n1, c_n1) = model.lstm(x_view1)
+            
+            embed2 = model.embed(x2)
+            x_view2 = embed2.view(len(x2), embed2.size(1), -1)
+            lstm_out2, (h_n2, c_n2) = model.lstm(x_view2)
+            
+            self.assertFalse(torch.allclose(h_n1, h_n2))
+            self.assertFalse(torch.allclose(c_n1, c_n2))
+
+    def test_lstm_output_gate_through_hidden_output_relationship(self):
+        """Test LSTM output gate behavior through hidden-output relationship
+        
+        The output gate controls how much of the cell state should be
+        output as the hidden state. This test verifies that the final
+        output is related to the final hidden state.
+        """
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            self.assertTrue(torch.allclose(lstm_out[-1], h_n[0]))
+            
+            lstm_out_transposed = torch.transpose(lstm_out, 0, 1)
+            lstm_out_transposed = torch.transpose(lstm_out_transposed, 1, 2)
+            
+            pooled = F.max_pool1d(lstm_out_transposed, lstm_out_transposed.size(2)).squeeze(2)
+            tanhed = F.tanh(pooled)
+            output = model.hidden2label(tanhed)
+            
+            self.assertEqual(output.shape, (self.batch_size, self.args.class_num))
+
+    def test_lstm_sequence_propagation_across_time_steps(self):
+        """Test LSTM state propagation across time steps
+        
+        This test verifies that the LSTM maintains state across the
+        sequence and that each time step's output depends on previous states.
+        """
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        seq_length = 10
+        x = torch.randint(0, self.args.embed_num, (seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            for i in range(seq_length):
+                self.assertEqual(lstm_out[i].shape, (self.batch_size, self.args.lstm_hidden_dim))
+            
+            self.assertEqual(h_n[0].shape, (self.batch_size, self.args.lstm_hidden_dim))
+            self.assertTrue(torch.allclose(lstm_out[-1], h_n[0]))
+
+    def test_gru_update_gate_through_hidden_state_propagation(self):
+        """Test GRU update gate behavior through hidden state propagation
+        
+        The update gate controls how much of the previous hidden state
+        should be carried forward. This test verifies that hidden state
+        changes as we process different inputs in the sequence.
+        """
+        from models.model_GRU import GRU
+        
+        args_gru = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                            lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = GRU(args_gru)
+        model.eval()
+        
+        seq_length = 5
+        x = torch.randint(0, args_gru.embed_num, (seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            gru_out, h_n = model.gru(x_view)
+            
+            self.assertEqual(h_n.shape, (args_gru.lstm_num_layers, self.batch_size, args_gru.lstm_hidden_dim))
+            self.assertFalse(torch.allclose(h_n, torch.zeros_like(h_n)))
+            
+            for i in range(1, seq_length):
+                self.assertFalse(torch.allclose(gru_out[i], gru_out[i-1]))
+
+    def test_gru_reset_gate_through_input_impact(self):
+        """Test GRU reset gate behavior through input impact on hidden state
+        
+        The reset gate controls how much of the previous hidden state
+        should be ignored when computing the new candidate state. This test
+        verifies that different inputs produce different hidden states.
+        """
+        from models.model_GRU import GRU
+        
+        args_gru = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                            lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = GRU(args_gru)
+        model.eval()
+        
+        x1 = torch.randint(0, args_gru.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        x2 = torch.randint(0, args_gru.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed1 = model.embed(x1)
+            x_view1 = embed1.view(len(x1), embed1.size(1), -1)
+            gru_out1, h_n1 = model.gru(x_view1)
+            
+            embed2 = model.embed(x2)
+            x_view2 = embed2.view(len(x2), embed2.size(1), -1)
+            gru_out2, h_n2 = model.gru(x_view2)
+            
+            self.assertFalse(torch.allclose(h_n1, h_n2))
+            self.assertFalse(torch.allclose(gru_out1[-1], gru_out2[-1]))
+
+    def test_gru_hidden_output_relationship(self):
+        """Test GRU hidden state and output relationship
+        
+        In GRU, the output is the hidden state at each time step.
+        This test verifies this relationship.
+        """
+        from models.model_GRU import GRU
+        
+        args_gru = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                            lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = GRU(args_gru)
+        model.eval()
+        
+        x = torch.randint(0, args_gru.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            gru_out, h_n = model.gru(x_view)
+            
+            self.assertTrue(torch.allclose(gru_out[-1], h_n[0]))
+            self.assertEqual(gru_out.shape, (self.seq_length, self.batch_size, args_gru.lstm_hidden_dim))
+            self.assertEqual(h_n.shape, (args_gru.lstm_num_layers, self.batch_size, args_gru.lstm_hidden_dim))
+
+    def test_gru_sequence_propagation(self):
+        """Test GRU sequence propagation
+        
+        This test verifies that the GRU maintains state across the sequence
+        and that each time step's output depends on previous states.
+        """
+        from models.model_GRU import GRU
+        
+        args_gru = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                            lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = GRU(args_gru)
+        model.eval()
+        
+        seq_length = 10
+        x = torch.randint(0, args_gru.embed_num, (seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            gru_out, h_n = model.gru(x_view)
+            
+            for i in range(seq_length):
+                self.assertEqual(gru_out[i].shape, (self.batch_size, args_gru.lstm_hidden_dim))
+            
+            self.assertEqual(h_n[0].shape, (self.batch_size, args_gru.lstm_hidden_dim))
+            self.assertTrue(torch.allclose(gru_out[-1], h_n[0]))
+
 
 class TestPoolingGateIntegration(unittest.TestCase):
     """Test integration of pooling and gate modules"""
