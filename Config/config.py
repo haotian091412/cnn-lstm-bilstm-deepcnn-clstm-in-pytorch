@@ -317,6 +317,46 @@ class Configurable(myconf):
     def save_interval(self):
         return self._config.getint("Train", "save_interval")
 
+    @property
+    def seed(self):
+        return self._config.getint("Training", "seed")
+
+    @property
+    def cuda_deterministic(self):
+        return self._config.getboolean("Training", "cuda_deterministic")
+
+    @property
+    def early_stopping_patience(self):
+        return self._config.getint("Training", "early_stopping_patience")
+
+    @property
+    def early_stopping_monitor(self):
+        return self._config.get("Training", "early_stopping_monitor")
+
+    @property
+    def early_stopping_mode(self):
+        return self._config.get("Training", "early_stopping_mode")
+
+    @property
+    def checkpoint_monitor(self):
+        return self._config.get("Training", "checkpoint_monitor")
+
+    @property
+    def checkpoint_mode(self):
+        return self._config.get("Training", "checkpoint_mode")
+
+    @property
+    def save_best_only(self):
+        return self._config.getboolean("Training", "save_best_only")
+
+    @property
+    def save_last(self):
+        return self._config.getboolean("Training", "save_last")
+
+    @property
+    def max_checkpoints(self):
+        return self._config.getint("Training", "max_checkpoints")
+
 
 
 

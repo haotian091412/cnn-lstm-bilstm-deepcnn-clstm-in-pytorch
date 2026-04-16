@@ -1,9 +1,4 @@
 # coding=utf-8
-# @Author : bamtercelboo
-# @Datetime : 2018/07/19 22:35
-# @File : main.py
-# @Last Modify Time : 2018/07/19 22:35
-# @Contact : bamtercelboo@{gmail.com, 163.com}
 
 import os
 import argparse
@@ -32,67 +27,29 @@ import train_ALL_CNN
 import train_ALL_LSTM
 from DataLoader import mydatasets_self_five
 from DataLoader import mydatasets_self_two
-from DataUtils.Load_Pretrained_Embed import load_pretrained_emb_zeros, load_pretrained_emb_avg, load_pretrained_emb_Embedding, load_pretrained_emb_uniform
+from DataUtils.Load_Pretrained_Embed import load_pretrained_emb_avg
+from DataUtils.Common import seed_num, pad, unk
+from utils.train_utils import set_seed, get_device, ModelCheckpoint
 import multiprocessing as mu
 import shutil
 import numpy as np
 import random
 
-# solve encoding
-from imp import reload
-import sys
-defaultencoding = 'utf-8'
-if sys.getdefaultencoding() != defaultencoding:
-    reload(sys)
-    sys.setdefaultencoding(defaultencoding)
-
-# random seed
-from DataUtils.Common import seed_num, pad, unk
-torch.manual_seed(seed_num)
-random.seed(seed_num)
-torch.manual_seed(seed_num)
-np.random.seed(seed_num)
-random.seed(seed_num)
-torch.cuda.manual_seed(seed_num)
-
 
 def mrs_two(path, train_name, dev_name, test_name, char_data, text_field, label_field, **kargs):
-    """
-    :function: load two-classification data
-    :param path:
-    :param train_name: train path
-    :param dev_name: dev path
-    :param test_name: test path
-    :param char_data: char data
-    :param text_field: text dict for finetune
-    :param label_field: label dict for finetune
-    :param kargs: others arguments
-    :return: batch train, batch dev, batch test
-    """
     train_data, dev_data, test_data = mydatasets_self_two.MR.splits(path, train_name, dev_name, test_name, char_data, text_field, label_field)
     print("len(train_data) {} ".format(len(train_data)))
     text_field.build_vocab(train_data.text, min_freq=config.min_freq)
-    # text_field.build_vocab(train_data.text, dev_data.text, test_data.text, min_freq=config.min_freq)
     label_field.build_vocab(train_data.label)
-    train_iter, dev_iter, test_iter = data.Iterator.splits((train_data, dev_data, test_data),batch_sizes=(config.batch_size, len(dev_data), len(test_data)), device=-1, **kargs)
+    train_iter, dev_iter, test_iter = data.Iterator.splits(
+        (train_data, dev_data, test_data),
+        batch_sizes=(config.batch_size, len(dev_data), len(test_data)),
+        **kargs
+    )
     return train_iter, dev_iter, test_iter
 
 
 def mrs_two_mui(path, train_name, dev_name, test_name, char_data, text_field, label_field, static_text_field, static_label_field, **kargs):
-    """
-    :function: load two-classification data
-    :param path:
-    :param train_name: train path
-    :param dev_name: dev path
-    :param test_name: test path
-    :param char_data: char data
-    :param text_field: text dict for finetune
-    :param label_field: label dict for finetune
-    :param static_text_field: text dict for static(no finetune)
-    :param static_label_field: label dict for static(no finetune)
-    :param kargs: others arguments
-    :return: batch train, batch dev, batch test
-    """
     train_data, dev_data, test_data = mydatasets_self_two.MR.splits(path, train_name, dev_name, test_name, char_data, text_field, label_field)
     static_train_data, static_dev_data, static_test_data = mydatasets_self_two.MR.splits(path, train_name, dev_name, test_name,char_data, static_text_field, static_label_field)
     print("len(train_data) {} ".format(len(train_data)))
@@ -101,47 +58,28 @@ def mrs_two_mui(path, train_name, dev_name, test_name, char_data, text_field, la
     label_field.build_vocab(train_data)
     static_text_field.build_vocab(static_train_data, static_dev_data, static_test_data, min_freq=config.min_freq)
     static_label_field.build_vocab(static_train_data, static_dev_data, static_test_data)
-    train_iter, dev_iter, test_iter = data.Iterator.splits((train_data, dev_data, test_data), batch_sizes=(config.batch_size, len(dev_data), len(test_data)), device=-1, **kargs)
+    train_iter, dev_iter, test_iter = data.Iterator.splits(
+        (train_data, dev_data, test_data),
+        batch_sizes=(config.batch_size, len(dev_data), len(test_data)),
+        **kargs
+    )
     return train_iter, dev_iter, test_iter
 
 
-# load five-classification data
 def mrs_five(path, train_name, dev_name, test_name, char_data, text_field, label_field, **kargs):
-    """
-    :function: load five-classification data
-    :param path:
-    :param train_name: train path
-    :param dev_name: dev path
-    :param test_name: test path
-    :param char_data: char data
-    :param text_field: text dict for finetune
-    :param label_field: label dict for finetune
-    :param kargs: others arguments
-    :return: batch train, batch dev, batch test
-    """
     train_data, dev_data, test_data = mydatasets_self_five.MR.splits(path, train_name, dev_name, test_name, char_data, text_field, label_field)
     print("len(train_data) {} ".format(len(train_data)))
     text_field.build_vocab(train_data, min_freq=config.min_freq)
     label_field.build_vocab(train_data)
-    train_iter, dev_iter, test_iter = data.Iterator.splits((train_data, dev_data, test_data), batch_sizes=(config.batch_size, len(dev_data), len(test_data)), device=-1, **kargs)
+    train_iter, dev_iter, test_iter = data.Iterator.splits(
+        (train_data, dev_data, test_data),
+        batch_sizes=(config.batch_size, len(dev_data), len(test_data)),
+        **kargs
+    )
     return train_iter, dev_iter, test_iter
 
 
 def mrs_five_mui(path, train_name, dev_name, test_name, char_data, text_field, label_field, static_text_field, static_label_field, **kargs):
-    """
-    :function: load five-classification data
-    :param path:
-    :param train_name: train path
-    :param dev_name: dev path
-    :param test_name: test path
-    :param char_data: char data
-    :param text_field: text dict for finetune
-    :param label_field: label dict for finetune
-    :param static_text_field: text dict for static(no finetune)
-    :param static_label_field: label dict for static(no finetune)
-    :param kargs: others arguments
-    :return: batch train, batch dev, batch test
-    """
     train_data, dev_data, test_data = mydatasets_self_five.MR.splits(path, train_name, dev_name, test_name, char_data, text_field, label_field)
     static_train_data, static_dev_data, static_test_data = mydatasets_self_five.MR.splits(path, train_name, dev_name, test_name, char_data, static_text_field, static_label_field)
     print("len(train_data) {} ".format(len(train_data)))
@@ -150,12 +88,15 @@ def mrs_five_mui(path, train_name, dev_name, test_name, char_data, text_field, l
     label_field.build_vocab(train_data)
     static_text_field.build_vocab(static_train_data, static_dev_data, static_test_data, min_freq=config.min_freq)
     static_label_field.build_vocab(static_train_data, static_dev_data, static_test_data)
-    train_iter, dev_iter, test_iter = data.Iterator.splits((train_data, dev_data, test_data), batch_sizes=(config.batch_size, len(dev_data), len(test_data)), device=-1, **kargs)
+    train_iter, dev_iter, test_iter = data.Iterator.splits(
+        (train_data, dev_data, test_data),
+        batch_sizes=(config.batch_size, len(dev_data), len(test_data)),
+        **kargs
+    )
     return train_iter, dev_iter, test_iter
 
 
 def load_preEmbedding():
-    # load word2vec
     static_pretrain_embed = None
     pretrain_embed = None
     if config.word_Embedding:
@@ -163,11 +104,17 @@ def load_preEmbedding():
         path = config.word_Embedding_Path
         print("loading pretrain embedding......")
         paddingkey = pad
-        pretrain_embed = load_pretrained_emb_avg(path=path, text_field_words_dict=config.text_field.vocab.itos,
-                                                       pad=paddingkey)
+        pretrain_embed = load_pretrained_emb_avg(
+            path=path,
+            text_field_words_dict=config.text_field.vocab.itos,
+            pad=paddingkey
+        )
         if config.CNN_MUI is True or config.DEEP_CNN_MUI is True:
-            static_pretrain_embed = load_pretrained_emb_avg(path=path, text_field_words_dict=config.static_text_field.vocab.itos,
-                                                                  pad=paddingkey)
+            static_pretrain_embed = load_pretrained_emb_avg(
+                path=path,
+                text_field_words_dict=config.static_text_field.vocab.itos,
+                pad=paddingkey
+            )
         config.pretrained_weight = pretrain_embed
         if config.CNN_MUI is True or config.DEEP_CNN_MUI is True:
             config.pretrained_weight_static = static_pretrain_embed
@@ -176,42 +123,52 @@ def load_preEmbedding():
 
 
 def Load_Data():
-    """
-    load five classification task data and two classification task data
-    :return:
-    """
     train_iter, dev_iter, test_iter = None, None, None
     if config.FIVE_CLASS_TASK:
         print("Executing 5 Classification Task......")
         if config.CNN_MUI is True or config.DEEP_CNN_MUI is True:
-            train_iter, dev_iter, test_iter = mrs_five_mui(config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile, config.char_data, text_field=config.text_field, label_field=config.label_field,
-                                                           static_text_field=config.static_text_field, static_label_field=config.static_label_field, repeat=False, shuffle=config.epochs_shuffle, sort=False)
+            train_iter, dev_iter, test_iter = mrs_five_mui(
+                config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile,
+                config.char_data,
+                text_field=config.text_field, label_field=config.label_field,
+                static_text_field=config.static_text_field, static_label_field=config.static_label_field,
+                repeat=False, shuffle=config.epochs_shuffle, sort=False
+            )
         else:
-            train_iter, dev_iter, test_iter = mrs_five(config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile, config.char_data,
-                                                       config.text_field, config.label_field, repeat=False, shuffle=config.epochs_shuffle, sort=False)
+            train_iter, dev_iter, test_iter = mrs_five(
+                config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile,
+                config.char_data,
+                config.text_field, config.label_field,
+                repeat=False, shuffle=config.epochs_shuffle, sort=False
+            )
     elif config.TWO_CLASS_TASK:
         print("Executing 2 Classification Task......")
         if config.CNN_MUI is True or config.DEEP_CNN_MUI is True:
-            train_iter, dev_iter, test_iter = mrs_two_mui(config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile, config.char_data, text_field=config.text_field, label_field=config.label_field,
-                                                          static_text_field=config.static_text_field, static_label_field=config.static_label_field, repeat=False, shuffle=config.epochs_shuffle, sort=False)
+            train_iter, dev_iter, test_iter = mrs_two_mui(
+                config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile,
+                config.char_data,
+                text_field=config.text_field, label_field=config.label_field,
+                static_text_field=config.static_text_field, static_label_field=config.static_label_field,
+                repeat=False, shuffle=config.epochs_shuffle, sort=False
+            )
         else:
-            train_iter, dev_iter, test_iter = mrs_two(config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile, config.char_data, config.text_field,
-                                                      config.label_field, repeat=False, shuffle=config.epochs_shuffle, sort=False)
+            train_iter, dev_iter, test_iter = mrs_two(
+                config.datafile_path, config.name_trainfile, config.name_devfile, config.name_testfile,
+                config.char_data,
+                config.text_field, config.label_field,
+                repeat=False, shuffle=config.epochs_shuffle, sort=False
+            )
 
     return train_iter, dev_iter, test_iter
 
 
 def define_dict():
-    """
-     use torchtext to define word and label dict
-    """
     print("use torchtext to define word dict......")
     config.text_field = data.Field(lower=True)
     config.label_field = data.Field(sequential=False)
     config.static_text_field = data.Field(lower=True)
     config.static_label_field = data.Field(sequential=False)
     print("use torchtext to define word dict finished.")
-    # return text_field
 
 
 def save_arguments():
@@ -230,7 +187,6 @@ def update_arguments():
         config.embed_num_mui = len(config.static_text_field.vocab)
         config.paddingId_mui = config.static_text_field.vocab.stoi[pad]
         config.unkId_mui = config.static_text_field.vocab.stoi[unk]
-    # config.kernel_sizes = [int(k) for k in config.kernel_sizes.split(',')]
     print(config.kernel_sizes)
     mulu = datetime.datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
     config.mulu = mulu
@@ -239,13 +195,12 @@ def update_arguments():
         os.makedirs(config.save_dir)
 
 
-def load_model():
+def load_model(device: torch.device):
     model = None
     if config.snapshot is None:
         if config.CNN:
             print("loading CNN model.....")
             model = CNN_Text(config)
-            # save model in this time
             shutil.copy("./models/model_CNN.py", "./snapshot/" + config.mulu)
         elif config.DEEP_CNN:
             print("loading DEEP_CNN model......")
@@ -269,7 +224,6 @@ def load_model():
             shutil.copy("./models/model_BiLSTM.py", "./snapshot/" + config.mulu)
         elif config.BiLSTM_1:
             print("loading BiLSTM_1 model......")
-            # model = model_BiLSTM_lexicon.BiLSTM_1(config)
             model = BiLSTM_1(config)
             shutil.copy("./models/model_BiLSTM_1.py", "./snapshot/" + config.mulu)
         elif config.CNN_LSTM:
@@ -316,31 +270,61 @@ def load_model():
     else:
         print('\nLoading model from [%s]...' % config.snapshot)
         try:
-            model = torch.load(config.snapshot)
-        except:
-            print("Sorry, This snapshot doesn't exist.")
+            checkpoint = torch.load(config.snapshot, map_location=device)
+            if isinstance(checkpoint, dict) and 'model_state_dict' in checkpoint:
+                if config.CNN:
+                    model = CNN_Text(config)
+                elif config.DEEP_CNN:
+                    model = DEEP_CNN(config)
+                elif config.DEEP_CNN_MUI:
+                    model = DEEP_CNN_MUI(config)
+                elif config.LSTM:
+                    model = LSTM(config)
+                elif config.GRU:
+                    model = GRU(config)
+                elif config.BiLSTM:
+                    model = BiLSTM(config)
+                elif config.BiLSTM_1:
+                    model = BiLSTM_1(config)
+                elif config.CNN_LSTM:
+                    model = CNN_LSTM(config)
+                elif config.CLSTM:
+                    model = CLSTM(config)
+                elif config.CBiLSTM:
+                    model = CBiLSTM(config)
+                elif config.CGRU:
+                    model = CGRU(config)
+                elif config.CNN_BiLSTM:
+                    model = CNN_BiLSTM(config)
+                elif config.BiGRU:
+                    model = BiGRU(config)
+                elif config.CNN_BiGRU:
+                    model = CNN_BiGRU(config)
+                elif config.CNN_MUI:
+                    model = CNN_MUI(config)
+                elif config.HighWay_CNN is True:
+                    model = HighWay_CNN(config)
+                elif config.HighWay_BiLSTM_1 is True:
+                    model = HighWay_BiLSTM_1(config)
+                model.load_state_dict(checkpoint['model_state_dict'])
+            else:
+                model = checkpoint
+        except Exception as e:
+            print(f"Sorry, This snapshot doesn't exist or is invalid. Error: {e}")
             exit()
-    if config.cuda is True:
-        model = model.cuda()
+    
+    model = model.to(device)
     return model
 
 
-def start_train(model, train_iter, dev_iter, test_iter):
-    """
-    :function：start train
-    :param model:
-    :param train_iter:
-    :param dev_iter:
-    :param test_iter:
-    :return:
-    """
+def start_train(model, train_iter, dev_iter, test_iter, device: torch.device):
     if config.predict is not None:
-        label = train_ALL_CNN.predict(config.predict, model, config.text_field, config.label_field)
+        label = train_ALL_CNN.predict(config.predict, model, config.text_field, config.label_field, device)
         print('\n[Text]  {}[Label] {}\n'.format(config.predict, label))
     elif config.test:
         try:
             print(test_iter)
-            train_ALL_CNN.test_eval(test_iter, model, config)
+            train_ALL_CNN.test_eval(test_iter, model, config, device)
         except Exception as e:
             print("\nSorry. The test dataset doesn't  exist.\n")
     else:
@@ -350,55 +334,55 @@ def start_train(model, train_iter, dev_iter, test_iter):
             os.remove("./Test_Result.txt")
         if config.CNN:
             print("CNN training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.DEEP_CNN:
             print("DEEP_CNN training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.LSTM:
             print("LSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.GRU:
             print("GRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.BiLSTM:
             print("BiLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.BiLSTM_1:
             print("BiLSTM_1 training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CNN_LSTM:
             print("CNN_LSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CLSTM:
             print("CLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CBiLSTM:
             print("CBiLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CGRU:
             print("CGRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CNN_BiLSTM:
             print("CNN_BiLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.BiGRU:
             print("BiGRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CNN_BiGRU:
             print("CNN_BiGRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.CNN_MUI:
             print("CNN_MUI training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.DEEP_CNN_MUI:
             print("DEEP_CNN_MUI training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.HighWay_CNN is True:
             print("HighWay_CNN training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config, device)
         elif config.HighWay_BiLSTM_1 is True:
             print("HighWay_BiLSTM_1 training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config, device)
         print("Model_count", model_count)
         resultlist = []
         if os.path.exists("./Test_Result.txt"):
@@ -416,39 +400,35 @@ def start_train(model, train_iter, dev_iter, test_iter):
 
 
 def main():
-    """
-        main function
-    """
-    # define word dict
     define_dict()
-    # load data
     train_iter, dev_iter, test_iter = Load_Data()
-    # load pretrain embedding
     load_preEmbedding()
-    # update config and print
     update_arguments()
     save_arguments()
-    model = load_model()
-    start_train(model, train_iter, dev_iter, test_iter)
+    
+    device = get_device(use_cuda=config.cuda, device_id=config.device if config.device >= 0 else None)
+    print(f"Using device: {device}")
+    
+    model = load_model(device)
+    start_train(model, train_iter, dev_iter, test_iter, device)
 
 
 if __name__ == "__main__":
     print("Process ID {}, Process Parent ID {}".format(os.getpid(), os.getppid()))
     parser = argparse.ArgumentParser(description="Neural Networks")
     parser.add_argument('--config_file', default="./Config/config.cfg")
-    config = parser.parse_args()
+    args = parser.parse_args()
 
-    config = configurable.Configurable(config_file=config.config_file)
-    if config.cuda is True:
+    config = configurable.Configurable(config_file=args.config_file)
+    
+    set_seed(config.seed, cuda_deterministic=config.cuda_deterministic)
+    print(f"Seed set to: {config.seed}")
+    
+    if config.cuda is True and torch.cuda.is_available():
         print("Using GPU To Train......")
-        # torch.backends.cudnn.enabled = True
-        torch.backends.cudnn.deterministic = True
-        torch.cuda.manual_seed(seed_num)
-        torch.cuda.manual_seed_all(seed_num)
-        print("torch.cuda.initial_seed", torch.cuda.initial_seed())
+        print(f"CUDA device count: {torch.cuda.device_count()}")
+        if torch.cuda.is_available():
+            print(f"Current CUDA device: {torch.cuda.current_device()}")
+            print(f"CUDA device name: {torch.cuda.get_device_name(torch.cuda.current_device())}")
+    
     main()
-
-
-
-
-
