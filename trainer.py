@@ -110,8 +110,8 @@ def get_optimizer(model, args):
 
 
 def is_cnn_model(model_name):
-    cnn_models = ['CNN', 'HighWay_CNN', 'DEEP_CNN', 'DEEP_CNN_MUI', 'CNN_MUI']
-    return any(m in model_name for m in cnn_models)
+    cnn_models = {'CNN', 'HighWay_CNN', 'DEEP_CNN', 'DEEP_CNN_MUI', 'CNN_MUI'}
+    return model_name in cnn_models
 
 
 def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
