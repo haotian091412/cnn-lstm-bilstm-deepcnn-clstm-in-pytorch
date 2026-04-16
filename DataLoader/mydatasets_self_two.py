@@ -41,9 +41,9 @@ class MR(data.Dataset):
             string = re.sub(r"\'ll", " \'ll", string)
             string = re.sub(r",", " , ", string)
             string = re.sub(r"!", " ! ", string)
-            string = re.sub(r"\(", " \( ", string)
-            string = re.sub(r"\)", " \) ", string)
-            string = re.sub(r"\?", " \? ", string)
+            string = re.sub(r"\(", " ( ", string)
+            string = re.sub(r"\)", " ) ", string)
+            string = re.sub(r"\?", " ? ", string)
             string = re.sub(r"\s{2,}", " ", string)
 
             return string.strip()
