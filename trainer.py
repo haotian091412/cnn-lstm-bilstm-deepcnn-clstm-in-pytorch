@@ -109,6 +109,11 @@ def get_optimizer(model, args):
     return None
 
 
+def is_cnn_model(model_name):
+    cnn_models = ['CNN', 'HighWay_CNN', 'DEEP_CNN', 'DEEP_CNN_MUI', 'CNN_MUI']
+    return any(m in model_name for m in cnn_models)
+
+
 def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
     if args.cuda:
         model.cuda()
@@ -121,7 +126,9 @@ def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
     best_result = BestResult()
     logger = TrainingLogger(args.save_dir, model_name)
     
+    use_batch_first = is_cnn_model(model_name)
     logger.log(f"Starting training for model: {model_name}")
+    logger.log(f"Input format: {'batch_first (CNN-style)' if use_batch_first else 'sequence_first (LSTM-style)'}")
     logger.log(f"Total Epochs: {args.epochs}, Batch Size: {args.batch_size}")
     logger.log(f"Optimizer: {'Adam' if args.Adam else 'SGD' if args.SGD else 'Adadelta'}, LR: {args.lr}")
 
@@ -135,8 +142,11 @@ def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
         
         for batch in train_iter:
             feature, target = batch.text, batch.label
-            feature.data.t_()
-            target.data.sub_(1)
+            
+            if use_batch_first:
+                feature = feature.t().contiguous()
+            
+            target = target - 1
             
             if args.cuda:
                 feature, target = feature.cuda(), target.cuda()
@@ -152,7 +162,7 @@ def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
 
             steps += 1
             batch_size = batch.batch_size
-            corrects = (torch.max(logit, 1)[1].view(target.size()).data == target.data).sum()
+            corrects = (torch.max(logit, 1)[1].view(target.size()) == target).sum().item()
             accuracy = float(corrects) / batch_size * 100.0
             
             epoch_train_loss += loss.item() * batch_size
@@ -165,8 +175,8 @@ def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
 
             if steps % args.test_interval == 0:
                 logger.log(f"\n\nEvaluation at Step {steps}:")
-                dev_loss, dev_acc = evaluate(dev_iter, model, args, logger, "Dev")
-                test_loss, test_acc = evaluate(test_iter, model, args, logger, "Test")
+                dev_loss, dev_acc = evaluate(dev_iter, model, args, logger, "Dev", use_batch_first)
+                test_loss, test_acc = evaluate(test_iter, model, args, logger, "Test", use_batch_first)
                 
                 update_best_result(dev_acc, dev_loss, test_acc, epoch, best_result)
                 
@@ -189,15 +199,18 @@ def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
     return logger.metrics_history
 
 
-def evaluate(data_iter, model, args, logger=None, dataset_name="Eval"):
+def evaluate(data_iter, model, args, logger=None, dataset_name="Eval", use_batch_first=False):
     model.eval()
     corrects, avg_loss = 0, 0.0
     total = 0
     
     for batch in data_iter:
         feature, target = batch.text, batch.label
-        feature.data.t_()
-        target.data.sub_(1)
+        
+        if use_batch_first:
+            feature = feature.t().contiguous()
+        
+        target = target - 1
         
         if args.cuda:
             feature, target = feature.cuda(), target.cuda()
@@ -207,7 +220,7 @@ def evaluate(data_iter, model, args, logger=None, dataset_name="Eval"):
         
         batch_size = batch.batch_size
         avg_loss += loss.item() * batch_size
-        corrects += (torch.max(logit, 1)[1].view(target.size()).data == target.data).sum()
+        corrects += (torch.max(logit, 1)[1].view(target.size()) == target).sum().item()
         total += batch_size
 
     size = len(data_iter.dataset)
@@ -359,23 +372,31 @@ def predict(text, model, text_field, label_field, args):
     return label_field.vocab.itos[predicted.data[0] + 1]
 
 
-def test_eval(data_iter, model, args):
+def test_eval(data_iter, model, args, use_batch_first=False):
     model.eval()
-    corrects, avg_loss = 0, 0
+    corrects, avg_loss = 0, 0.0
+    total = 0
     for batch in data_iter:
         feature, target = batch.text, batch.label
-        feature.data.t_(), target.data.sub_(1)
+        
+        if use_batch_first:
+            feature = feature.t().contiguous()
+        
+        target = target - 1
+        
         if args.cuda:
             feature, target = feature.cuda(), target.cuda()
 
         logit = model(feature)
         loss = F.cross_entropy(logit, target)
 
-        avg_loss += loss.item()
-        corrects += (torch.max(logit, 1)[1].view(target.size()).data == target.data).sum()
+        batch_size = batch.batch_size
+        avg_loss += loss.item() * batch_size
+        corrects += (torch.max(logit, 1)[1].view(target.size()) == target).sum().item()
+        total += batch_size
 
     size = len(data_iter.dataset)
-    avg_loss = loss.item() / size
-    accuracy = 100.0 * float(corrects) / size
+    avg_loss = avg_loss / total if total > 0 else 0.0
+    accuracy = 100.0 * float(corrects) / size if size > 0 else 0.0
     model.train()
     print(' Evaluation - loss: {:.6f}  acc: {:.4f}%({}/{}) '.format(avg_loss, accuracy, corrects, size))
