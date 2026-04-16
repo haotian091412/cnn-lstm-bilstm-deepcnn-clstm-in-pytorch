@@ -26,6 +26,94 @@ modify the config file, see the Config directory([here](https://github.com/bamte
 	2、python main.py --config_file ./Config/config.cfg 
 	3、sh run.sh
 
+## Testing ##
+
+This project includes unit tests for the data loading module and model architecture module.
+
+### Data Module Tests
+
+The data module tests verify that the data loading and processing functionality works correctly. The tests cover:
+
+- Two-classification data loading (`mydatasets_self_two.py`)
+- Five-classification data loading (`mydatasets_self_five.py`)
+- Dataset creation and example structure
+- Vocabulary building
+- Data iterator creation
+- String cleaning function
+- Character-level data processing
+
+### Model Architecture Tests
+
+The model tests verify that all neural network architectures are correctly defined and can perform forward passes. The tests cover:
+
+- **CNN Model** (`model_CNN.py`): 
+  - Embedding layer initialization
+  - Convolution layers with different kernel sizes
+  - Fully connected layer
+  - Forward pass with different batch sizes
+
+- **LSTM Model** (`model_LSTM.py`):
+  - Embedding layer
+  - LSTM layer properties (input size, hidden size, num layers)
+  - Linear output layer
+  - Bidirectional LSTM for BiLSTM model
+
+- **DeepCNN Model** (`model_DeepCNN.py`):
+  - Two-layer CNN architecture
+  - Multiple convolution layers
+  - Forward pass validation
+
+### Common Model Tests
+
+All models are tested for:
+- Inheriting from `nn.Module`
+- Parameter gradient requirements
+- Consistent output shapes
+- Train vs eval mode behavior (dropout consistency)
+
+### Running Tests
+
+To run all tests:
+
+```bash
+python -m unittest discover tests/
+```
+
+To run only data module tests:
+
+```bash
+python -m unittest tests.test_data_module
+```
+
+To run only model tests:
+
+```bash
+python -m unittest tests.test_models
+```
+
+To run a specific test case:
+
+```bash
+python -m unittest tests.test_data_module.TestDataModuleTwoClass
+python -m unittest tests.test_models.TestCNNModel
+```
+
+### Test Coverage
+
+**Data Module Tests (`tests/test_data_module.py`)**:
+- `TestDataModuleTwoClass`: Tests for two-classification data loading
+- `TestDataModuleFiveClass`: Tests for five-classification data loading
+- `TestCharData`: Tests for character-level data processing
+
+**Model Tests (`tests/test_models.py`)**:
+- `TestCNNModel`: Tests for CNN model architecture
+- `TestLSTMModel`: Tests for LSTM model architecture
+- `TestBiLSTMModel`: Tests for BiLSTM model architecture
+- `TestDeepCNNModel`: Tests for DeepCNN model architecture
+- `TestModelCommonProperties`: Common tests across all models
+- `TestModelSubModules`: Tests for individual sub-modules
+- `TestModelTrainingMode`: Tests for train/eval mode behavior
+
 ## Model ##
 
 Contains some neural networks implement in pytorch, see the [models](https://github.com/bamtercelboo/cnn-lstm-bilstm-deepcnn-clstm-in-pytorch/tree/master/models) for detail.
