@@ -28,6 +28,10 @@ from models.model_CNN_MUI import CNN_MUI
 from models.model_DeepCNN_MUI import DEEP_CNN_MUI
 from models.model_BiLSTM_1 import BiLSTM_1
 from models.model_HighWay_BiLSTM_1 import HighWay_BiLSTM_1
+from models.model_CNN_LSTM_Serial import CNN_LSTM_Serial
+from models.model_LSTM_CNN_Serial import LSTM_CNN_Serial
+from models.model_CNN_BiLSTM_Serial import CNN_BiLSTM_Serial
+from models.model_BiLSTM_CNN_Serial import BiLSTM_CNN_Serial
 import train_ALL_CNN
 import train_ALL_LSTM
 from DataLoader import mydatasets_self_five
@@ -300,6 +304,22 @@ def load_model():
             print("loading CNN_BiGRU model......")
             model = CNN_BiGRU(config)
             shutil.copy("./models/model_CNN_BiGRU.py", "./snapshot/" + config.mulu)
+        elif config.CNN_LSTM_SERIAL:
+            print("loading CNN_LSTM_SERIAL model......")
+            model = CNN_LSTM_Serial(config)
+            shutil.copy("./models/model_CNN_LSTM_Serial.py", "./snapshot/" + config.mulu)
+        elif config.LSTM_CNN_SERIAL:
+            print("loading LSTM_CNN_SERIAL model......")
+            model = LSTM_CNN_Serial(config)
+            shutil.copy("./models/model_LSTM_CNN_Serial.py", "./snapshot/" + config.mulu)
+        elif config.CNN_BiLSTM_SERIAL:
+            print("loading CNN_BiLSTM_SERIAL model......")
+            model = CNN_BiLSTM_Serial(config)
+            shutil.copy("./models/model_CNN_BiLSTM_Serial.py", "./snapshot/" + config.mulu)
+        elif config.BiLSTM_CNN_SERIAL:
+            print("loading BiLSTM_CNN_SERIAL model......")
+            model = BiLSTM_CNN_Serial(config)
+            shutil.copy("./models/model_BiLSTM_CNN_Serial.py", "./snapshot/" + config.mulu)
         elif config.CNN_MUI:
             print("loading CNN_MUI model......")
             model = CNN_MUI(config)
@@ -386,6 +406,18 @@ def start_train(model, train_iter, dev_iter, test_iter):
             model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
         elif config.CNN_BiGRU:
             print("CNN_BiGRU training start......")
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        elif config.CNN_LSTM_SERIAL:
+            print("CNN_LSTM_SERIAL training start......")
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        elif config.LSTM_CNN_SERIAL:
+            print("LSTM_CNN_SERIAL training start......")
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        elif config.CNN_BiLSTM_SERIAL:
+            print("CNN_BiLSTM_SERIAL training start......")
+            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        elif config.BiLSTM_CNN_SERIAL:
+            print("BiLSTM_CNN_SERIAL training start......")
             model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
         elif config.CNN_MUI:
             print("CNN_MUI training start......")
