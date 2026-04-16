@@ -34,10 +34,20 @@ class BestResult:
 
 
 class TrainingLogger:
-    def __init__(self, save_dir, model_name):
+    def __init__(self, save_dir, model_name, num_classes=2):
         self.save_dir = save_dir
         self.model_name = model_name
-        self.log_file = os.path.join(save_dir, 'training_log.txt')
+        self.num_classes = num_classes
+        
+        self.snapshot_log_file = os.path.join(save_dir, 'training_log.txt')
+        
+        result_dir = './result'
+        if not os.path.exists(result_dir):
+            os.makedirs(result_dir)
+        
+        model_name_lower = model_name.lower().replace('_', '-')
+        self.result_log_file = os.path.join(result_dir, f'log-{model_name_lower}-{num_classes}')
+        
         self.metrics_history = {
             'train_loss': [],
             'train_acc': [],
@@ -52,7 +62,11 @@ class TrainingLogger:
         log_msg = f'[{timestamp}] {message}'
         if print_msg:
             print(log_msg)
-        with open(self.log_file, 'a', encoding='utf-8') as f:
+        
+        with open(self.snapshot_log_file, 'a', encoding='utf-8') as f:
+            f.write(log_msg + '\n')
+        
+        with open(self.result_log_file, 'a', encoding='utf-8') as f:
             f.write(log_msg + '\n')
     
     def log_epoch_start(self, epoch, total_epochs):
@@ -124,7 +138,9 @@ def train(train_iter, dev_iter, test_iter, model, args, model_name="model"):
 
     steps = 0
     best_result = BestResult()
-    logger = TrainingLogger(args.save_dir, model_name)
+    
+    num_classes = 5 if getattr(args, 'FIVE_CLASS_TASK', False) else 2
+    logger = TrainingLogger(args.save_dir, model_name, num_classes)
     
     use_batch_first = is_cnn_model(model_name)
     logger.log(f"Starting training for model: {model_name}")
