@@ -308,4 +308,4 @@ Dev  Accuracy:  Evaluation - loss: 0.003229  acc: 38.8738%(428/1101)
 Test Accuracy:  Evaluation - loss: 0.001512  acc: 40.8145%(902/2210) 
 The Current Best Dev Accuracy: 43.5967, and Test Accuracy is :47.9186, locate on 4 epoch.
 
-Batch[410/8544] - loss: 0.048614  acc: 100.0000%(16/16)
+Batch[410/8544] - loss: 0.048614  acc: 100.0000%(16/16)[2026-04-16 15:15:50] This is a test message for BiLSTM 5-class
