@@ -7,10 +7,8 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.autograd import Variable
 import numpy as np
 import random
-import torch.nn.init as init
 from DataUtils.Common import seed_num
 torch.manual_seed(seed_num)
 random.seed(seed_num)
@@ -40,9 +38,8 @@ class LSTM(nn.Module):
 
         if args.init_weight:
             print("Initing W .......")
-            # n = self.lstm.input_size * self.lstm
-            init.xavier_normal(self.lstm.all_weights[0][0], gain=np.sqrt(args.init_weight_value))
-            init.xavier_normal(self.lstm.all_weights[0][1], gain=np.sqrt(args.init_weight_value))
+            nn.init.xavier_normal_(self.lstm.all_weights[0][0], gain=np.sqrt(args.init_weight_value))
+            nn.init.xavier_normal_(self.lstm.all_weights[0][1], gain=np.sqrt(args.init_weight_value))
 
         # linear
         self.hidden2label = nn.Linear(self.hidden_dim, C)
@@ -60,9 +57,9 @@ class LSTM(nn.Module):
         lstm_out = torch.transpose(lstm_out, 0, 1)
         lstm_out = torch.transpose(lstm_out, 1, 2)
         # pooling
-        lstm_out = F.tanh(lstm_out)
+        lstm_out = torch.tanh(lstm_out)
         lstm_out = F.max_pool1d(lstm_out, lstm_out.size(2)).squeeze(2)
-        lstm_out = F.tanh(lstm_out)
+        lstm_out = torch.tanh(lstm_out)
         # linear
         logit = self.hidden2label(lstm_out)
         return logit

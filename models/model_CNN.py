@@ -7,10 +7,8 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.autograd import Variable
 import numpy as np
 import random
-import torch.nn.init as init
 from DataUtils.Common import seed_num
 torch.manual_seed(seed_num)
 random.seed(seed_num)
@@ -57,8 +55,8 @@ class CNN_Text(nn.Module):
         if args.init_weight:
             print("Initing W .......")
             for conv in self.convs1:
-                init.xavier_normal(conv.weight.data, gain=np.sqrt(args.init_weight_value))
-                fan_in, fan_out = CNN_Text.calculate_fan_in_and_fan_out(conv.weight.data)
+                nn.init.xavier_normal_(conv.weight, gain=np.sqrt(args.init_weight_value))
+                fan_in, fan_out = CNN_Text.calculate_fan_in_and_fan_out(conv.weight)
                 print(" in {} out {} ".format(fan_in, fan_out))
                 std = np.sqrt(args.init_weight_value) * np.sqrt(2.0 / (fan_in + fan_out))
         # for cnn cuda
@@ -104,7 +102,7 @@ class CNN_Text(nn.Module):
         x = self.dropout_embed(x)
         x = x.unsqueeze(1)  # (N,Ci,W,D)
         if self.args.batch_normalizations is True:
-            x = [self.convs1_bn(F.tanh(conv(x))).squeeze(3) for conv in self.convs1] #[(N,Co,W), ...]*len(Ks)
+            x = [self.convs1_bn(torch.tanh(conv(x))).squeeze(3) for conv in self.convs1] #[(N,Co,W), ...]*len(Ks)
             x = [F.max_pool1d(i, i.size(2)).squeeze(2) for i in x] #[(N,Co), ...]*len(Ks)
         else:
             x = [F.relu(conv(x)).squeeze(3) for conv in self.convs1] #[(N,Co,W), ...]*len(Ks)
@@ -113,7 +111,7 @@ class CNN_Text(nn.Module):
         x = self.dropout(x)  # (N,len(Ks)*Co)
         if self.args.batch_normalizations is True:
             x = self.fc1_bn(self.fc1(x))
-            logit = self.fc2_bn(self.fc2(F.tanh(x)))
+            logit = self.fc2_bn(self.fc2(torch.tanh(x)))
         else:
             logit = self.fc(x)
         return logit

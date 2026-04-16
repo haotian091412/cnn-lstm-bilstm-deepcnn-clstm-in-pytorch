@@ -1,28 +1,28 @@
 # coding=utf-8
-# @Author : bamtercelboo
-# @Datetime : 2018/07/19 22:35
-# @File : train_ALL_LSTM.py
-# @Last Modify Time : 2018/07/19 22:35
-# @Contact : bamtercelboo@{gmail.com, 163.com}
 
 import os
 import sys
 import torch
-import torch.autograd as autograd
 import torch.nn.functional as F
 import torch.nn.utils as utils
-import torch.optim.lr_scheduler as lr_scheduler
-import shutil
-import random
-import numpy as np
-from DataUtils.Common import seed_num
-torch.manual_seed(seed_num)
-random.seed(seed_num)
+from typing import Dict, Any, Optional, Tuple
+
+from utils.train_utils import (
+    get_device,
+    move_to_device,
+    MetricsTracker,
+    EarlyStopping,
+    ModelCheckpoint,
+    AverageMeter,
+    calculate_accuracy
+)
 
 
-def train(train_iter, dev_iter, test_iter, model, args):
-    if args.cuda:
-        model.cuda()
+def train(train_iter, dev_iter, test_iter, model, args, device: Optional[torch.device] = None):
+    if device is None:
+        device = get_device(use_cuda=args.cuda, device_id=args.device if args.device >= 0 else None)
+    
+    model = model.to(device)
 
     if args.Adam is True:
         print("Adam Training......")
@@ -38,71 +38,131 @@ def train(train_iter, dev_iter, test_iter, model, args):
     steps = 0
     model_count = 0
     best_accuracy = Best_Result()
+    
+    metrics_tracker = MetricsTracker()
+    early_stopping = EarlyStopping(
+        patience=args.early_stopping_patience,
+        mode=args.early_stopping_mode
+    )
+    checkpoint = ModelCheckpoint(
+        save_dir=args.save_dir,
+        monitor=args.checkpoint_monitor,
+        mode=args.checkpoint_mode,
+        save_best_only=args.save_best_only,
+        save_last=args.save_last,
+        max_saves=args.max_checkpoints
+    )
+
     model.train()
-    for epoch in range(1, args.epochs+1):
+    for epoch in range(1, args.epochs + 1):
         steps = 0
         print("\n## The {} Epoch, All {} Epochs ! ##".format(epoch, args.epochs))
+        
+        train_loss_meter = AverageMeter()
+        train_acc_meter = AverageMeter()
+        
         for batch in train_iter:
-            feature, target = batch.text, batch.label.data.sub_(1)
-            if args.cuda is True:
-                feature, target = feature.cuda(), target.cuda()
+            feature, target = batch.text, batch.label
+            target = target - 1
+            
+            feature, target = move_to_device((feature, target), device)
 
-            target = autograd.Variable(target)  # question 1
             optimizer.zero_grad()
             logit = model(feature)
             loss = F.cross_entropy(logit, target)
             loss.backward()
+            
             if args.init_clip_max_norm is not None:
                 utils.clip_grad_norm_(model.parameters(), max_norm=args.init_clip_max_norm)
             optimizer.step()
 
+            batch_acc = calculate_accuracy(logit, target)
+            train_loss_meter.update(loss.item(), batch.batch_size)
+            train_acc_meter.update(batch_acc, batch.batch_size)
+
             steps += 1
             if steps % args.log_interval == 0:
                 train_size = len(train_iter.dataset)
-                corrects = (torch.max(logit, 1)[1].view(target.size()).data == target.data).sum()
-                accuracy = float(corrects)/batch.batch_size * 100.0
                 sys.stdout.write(
-                    '\rBatch[{}/{}] - loss: {:.6f}  acc: {:.4f}%({}/{})'.format(steps,
+                    '\rBatch[{}/{}] - loss: {:.6f}  acc: {:.4f}%'.format(steps,
                                                                             train_size,
                                                                              loss.item(),
-                                                                             accuracy,
-                                                                             corrects,
-                                                                             batch.batch_size))
+                                                                             batch_acc * 100.0))
             if steps % args.test_interval == 0:
                 print("\nDev  Accuracy: ", end="")
-                eval(dev_iter, model, args, best_accuracy, epoch, test=False)
+                dev_loss, dev_acc = eval(dev_iter, model, args, device, best_accuracy, epoch, test=False)
                 print("Test Accuracy: ", end="")
-                eval(test_iter, model, args, best_accuracy, epoch, test=True)
+                test_loss, test_acc = eval(test_iter, model, args, device, best_accuracy, epoch, test=True)
+                
+                metrics_tracker.update('train_loss', train_loss_meter.avg, epoch)
+                metrics_tracker.update('train_accuracy', train_acc_meter.avg, epoch)
+                metrics_tracker.update('dev_loss', dev_loss, epoch)
+                metrics_tracker.update('dev_accuracy', dev_acc, epoch)
+                metrics_tracker.update('test_loss', test_loss, epoch)
+                metrics_tracker.update('test_accuracy', test_acc, epoch)
+                
+                current_metrics = {
+                    'train_loss': train_loss_meter.avg,
+                    'train_accuracy': train_acc_meter.avg,
+                    'dev_loss': dev_loss,
+                    'dev_accuracy': dev_acc,
+                    'test_loss': test_loss,
+                    'test_accuracy': test_acc
+                }
+                
+                checkpoint.save_checkpoint(
+                    model=model,
+                    optimizer=optimizer,
+                    epoch=epoch,
+                    metrics=current_metrics
+                )
+                
+                if early_stopping(dev_acc):
+                    print(f"\nEarly stopping triggered at epoch {epoch}. Best dev accuracy: {early_stopping.best_score:.4f}")
+                    metrics_path = os.path.join(args.save_dir, 'metrics.json')
+                    metrics_tracker.save(metrics_path)
+                    return model_count
+
             if steps % args.save_interval == 0:
-                if not os.path.isdir(args.save_dir): os.makedirs(args.save_dir)
+                if not os.path.isdir(args.save_dir):
+                    os.makedirs(args.save_dir)
                 save_prefix = os.path.join(args.save_dir, 'snapshot')
                 save_path = '{}_steps{}.pt'.format(save_prefix, steps)
                 torch.save(model.state_dict(), save_path)
                 if os.path.isfile(save_path) and args.rm_model is True:
                     os.remove(save_path)
                 model_count += 1
+    
+    metrics_path = os.path.join(args.save_dir, 'metrics.json')
+    metrics_tracker.save(metrics_path)
     return model_count
 
 
-def eval(data_iter, model, args, best_accuracy, epoch, test=False):
+def eval(data_iter, model, args, device: torch.device, best_accuracy, epoch, test=False):
     model.eval()
     corrects, avg_loss = 0, 0
-    for batch in data_iter:
-        feature, target = batch.text, batch.label
-        target.data.sub_(1)
-        if args.cuda is True:
-            feature, target = feature.cuda(), target.cuda()
-        logit = model(feature)
-        loss = F.cross_entropy(logit, target)
+    loss_meter = AverageMeter()
+    
+    with torch.no_grad():
+        for batch in data_iter:
+            feature, target = batch.text, batch.label
+            target = target - 1
+            
+            feature, target = move_to_device((feature, target), device)
+            
+            logit = model(feature)
+            loss = F.cross_entropy(logit, target)
 
-        avg_loss += loss.item()
-        corrects += (torch.max(logit, 1)[1].view(target.size()).data == target.data).sum()
+            loss_meter.update(loss.item(), batch.batch_size)
+            preds = torch.argmax(logit, dim=1)
+            corrects += (preds == target).sum().item()
 
     size = len(data_iter.dataset)
-    avg_loss = loss.item()/size
-    accuracy = float(corrects)/size * 100.0
+    avg_loss = loss_meter.avg
+    accuracy = float(corrects) / size * 100.0
     model.train()
     print(' Evaluation - loss: {:.6f}  acc: {:.4f}%({}/{}) '.format(avg_loss, accuracy, corrects, size))
+    
     if test is False:
         if accuracy >= best_accuracy.best_dev_accuracy:
             best_accuracy.best_dev_accuracy = accuracy
@@ -116,6 +176,38 @@ def eval(data_iter, model, args, best_accuracy, epoch, test=False):
             best_accuracy.best_dev_accuracy, best_accuracy.accuracy, best_accuracy.best_epoch))
     if test is True:
         best_accuracy.best_test = False
+    
+    return avg_loss, accuracy
+
+
+def test_eval(data_iter, model, args, device: Optional[torch.device] = None):
+    if device is None:
+        device = get_device(use_cuda=args.cuda, device_id=args.device if args.device >= 0 else None)
+    
+    model = model.to(device)
+    model.eval()
+    corrects, avg_loss = 0, 0
+    loss_meter = AverageMeter()
+    
+    with torch.no_grad():
+        for batch in data_iter:
+            feature, target = batch.text, batch.label
+            target = target - 1
+            
+            feature, target = move_to_device((feature, target), device)
+            
+            logit = model(feature)
+            loss = F.cross_entropy(logit, target)
+
+            loss_meter.update(loss.item(), batch.batch_size)
+            preds = torch.argmax(logit, dim=1)
+            corrects += (preds == target).sum().item()
+
+    size = len(data_iter.dataset)
+    avg_loss = loss_meter.avg
+    accuracy = float(corrects) / size * 100.0
+    print(' Evaluation - loss: {:.6f}  acc: {:.4f}%({}/{}) '.format(avg_loss, accuracy, corrects, size))
+    return avg_loss, accuracy
 
 
 class Best_Result:
@@ -125,5 +217,3 @@ class Best_Result:
         self.best_epoch = 1
         self.best_test = False
         self.accuracy = -1
-
-
