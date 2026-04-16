@@ -193,6 +193,22 @@ class Configurable(myconf):
         return self._config.getboolean("Model", "CNN_BiGRU")
 
     @property
+    def CNN_LSTM_SERIAL(self):
+        return self._config.getboolean("Model", "CNN_LSTM_SERIAL")
+
+    @property
+    def LSTM_CNN_SERIAL(self):
+        return self._config.getboolean("Model", "LSTM_CNN_SERIAL")
+
+    @property
+    def CNN_BiLSTM_SERIAL(self):
+        return self._config.getboolean("Model", "CNN_BiLSTM_SERIAL")
+
+    @property
+    def BiLSTM_CNN_SERIAL(self):
+        return self._config.getboolean("Model", "BiLSTM_CNN_SERIAL")
+
+    @property
     def embed_dim(self):
         return self._config.getint("Model", "embed_dim")
 
