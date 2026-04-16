@@ -10,6 +10,7 @@ import os
 import sys
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -461,6 +462,373 @@ class TestModelTrainingMode(unittest.TestCase):
             output = model(x)
         
         self.assertEqual(output.shape, (4, self.args.class_num))
+
+
+class TestCNNPoolingLayer(unittest.TestCase):
+    """Test CNN pooling layer behavior"""
+
+    def setUp(self):
+        """Set up test environment"""
+        self.args = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                             kernel_num=100, kernel_sizes=[3, 4, 5])
+        self.batch_size = 4
+        self.seq_length = 20
+
+    def test_max_pool1d_basic_behavior(self):
+        """Test max pooling 1D basic behavior"""
+        import torch.nn.functional as F
+        
+        input_tensor = torch.tensor([[[1, 3, 2, 5, 4],
+                                       [2, 1, 4, 3, 5]]], dtype=torch.float32)
+        
+        pooled = F.max_pool1d(input_tensor, kernel_size=input_tensor.size(2)).squeeze(2)
+        
+        expected = torch.tensor([[5, 5]], dtype=torch.float32)
+        self.assertTrue(torch.allclose(pooled, expected))
+
+    def test_cnn_pooling_output_shape(self):
+        """Test CNN pooling output shape"""
+        from models.model_CNN import CNN_Text
+        
+        model = CNN_Text(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.batch_size, self.seq_length), dtype=torch.long)
+        
+        with torch.no_grad():
+            x_embed = model.embed(x)
+            x_unsqueezed = x_embed.unsqueeze(1)
+            
+            conv_outputs = []
+            for conv in model.convs1:
+                conv_out = F.relu(conv(x_unsqueezed)).squeeze(3)
+                conv_outputs.append(conv_out)
+            
+            pooled_outputs = []
+            for i in conv_outputs:
+                pooled = F.max_pool1d(i, i.size(2)).squeeze(2)
+                pooled_outputs.append(pooled)
+            
+            for pooled in pooled_outputs:
+                self.assertEqual(pooled.shape, (self.batch_size, self.args.kernel_num))
+
+    def test_cnn_concat_after_pooling(self):
+        """Test CNN concatenation after pooling"""
+        from models.model_CNN import CNN_Text
+        
+        model = CNN_Text(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.batch_size, self.seq_length), dtype=torch.long)
+        
+        with torch.no_grad():
+            x_embed = model.embed(x)
+            x_unsqueezed = x_embed.unsqueeze(1)
+            
+            conv_outputs = [F.relu(conv(x_unsqueezed)).squeeze(3) for conv in model.convs1]
+            pooled_outputs = [F.max_pool1d(i, i.size(2)).squeeze(2) for i in conv_outputs]
+            concatenated = torch.cat(pooled_outputs, 1)
+            
+            expected_features = len(self.args.kernel_sizes) * self.args.kernel_num
+            self.assertEqual(concatenated.shape, (self.batch_size, expected_features))
+
+    def test_rnn_pooling_in_lstm(self):
+        """Test pooling in LSTM model"""
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, _ = model.lstm(x_view)
+            
+            lstm_out_transposed = torch.transpose(lstm_out, 0, 1)
+            lstm_out_transposed = torch.transpose(lstm_out_transposed, 1, 2)
+            
+            pooled = F.max_pool1d(lstm_out_transposed, lstm_out_transposed.size(2)).squeeze(2)
+            
+            self.assertEqual(pooled.shape, (self.batch_size, self.args.lstm_hidden_dim))
+
+    def test_deepcnn_pooling_layers(self):
+        """Test DeepCNN pooling layers"""
+        from models.model_DeepCNN import DEEP_CNN
+        
+        model = DEEP_CNN(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.batch_size, self.seq_length), dtype=torch.long)
+        
+        with torch.no_grad():
+            one_layer = model.embed(x)
+            one_layer = one_layer.unsqueeze(1)
+            
+            one_layer_outputs = [torch.transpose(F.relu(conv(one_layer)).squeeze(3), 1, 2) for conv in model.convs1]
+            two_layer_outputs = [F.relu(conv(one_layer.unsqueeze(1))).squeeze(3) for (conv, one_layer) in zip(model.convs2, one_layer_outputs)]
+            
+            pooled_outputs = [F.max_pool1d(i, i.size(2)).squeeze(2) for i in two_layer_outputs]
+            
+            for pooled in pooled_outputs:
+                self.assertEqual(pooled.shape, (self.batch_size, self.args.kernel_num))
+
+
+class TestRNNGateModules(unittest.TestCase):
+    """Test RNN gate modules (LSTM/GRU gates)"""
+
+    def setUp(self):
+        """Set up test environment"""
+        self.args = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                             lstm_hidden_dim=200, lstm_num_layers=1)
+        self.batch_size = 4
+        self.seq_length = 20
+
+    def test_lstm_hidden_states(self):
+        """Test LSTM hidden states (h_n and c_n)"""
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            self.assertEqual(h_n.shape, (self.args.lstm_num_layers, self.batch_size, self.args.lstm_hidden_dim))
+            self.assertEqual(c_n.shape, (self.args.lstm_num_layers, self.batch_size, self.args.lstm_hidden_dim))
+
+    def test_lstm_output_vs_hidden_state(self):
+        """Test LSTM output vs hidden state relationship"""
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            self.assertEqual(lstm_out.shape, (self.seq_length, self.batch_size, self.args.lstm_hidden_dim))
+            self.assertTrue(torch.allclose(lstm_out[-1], h_n[0]))
+
+    def test_gru_hidden_state(self):
+        """Test GRU hidden state (h_n only)"""
+        from models.model_GRU import GRU
+        
+        args_gru = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                            lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = GRU(args_gru)
+        model.eval()
+        
+        x = torch.randint(0, args_gru.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            gru_out, h_n = model.gru(x_view)
+            
+            self.assertEqual(h_n.shape, (args_gru.lstm_num_layers, self.batch_size, args_gru.lstm_hidden_dim))
+
+    def test_bilstm_hidden_states(self):
+        """Test BiLSTM hidden states (bidirectional)"""
+        from models.model_BiLSTM import BiLSTM
+        
+        args_bilstm = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                               lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = BiLSTM(args_bilstm)
+        model.eval()
+        
+        x = torch.randint(0, args_bilstm.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            bilstm_out, (h_n, c_n) = model.bilstm(x_view)
+            
+            expected_hidden_size = args_bilstm.lstm_hidden_dim // 2
+            self.assertEqual(h_n.shape, (2 * args_bilstm.lstm_num_layers, self.batch_size, expected_hidden_size))
+            self.assertEqual(c_n.shape, (2 * args_bilstm.lstm_num_layers, self.batch_size, expected_hidden_size))
+
+    def test_bigru_hidden_state(self):
+        """Test BiGRU hidden state"""
+        from models.model_BiGRU import BiGRU
+        
+        args_bigru = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                              lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = BiGRU(args_bigru)
+        model.eval()
+        
+        x = torch.randint(0, args_bigru.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            embed = model.dropout(embed)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            bigru_out, h_n = model.bigru(x_view)
+            
+            expected_hidden_size = args_bigru.lstm_hidden_dim
+            self.assertEqual(h_n.shape, (2 * args_bigru.lstm_num_layers, self.batch_size, expected_hidden_size))
+
+    def test_multilayer_lstm_hidden_states(self):
+        """Test multi-layer LSTM hidden states"""
+        from models.model_LSTM import LSTM
+        
+        args_multilayer = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                                   lstm_hidden_dim=200, lstm_num_layers=2)
+        
+        model = LSTM(args_multilayer)
+        model.eval()
+        
+        x = torch.randint(0, args_multilayer.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            self.assertEqual(h_n.shape, (args_multilayer.lstm_num_layers, self.batch_size, args_multilayer.lstm_hidden_dim))
+            self.assertEqual(c_n.shape, (args_multilayer.lstm_num_layers, self.batch_size, args_multilayer.lstm_hidden_dim))
+
+    def test_lstm_gate_through_output(self):
+        """Test LSTM gate behavior through output"""
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x1 = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        x2 = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            out1 = model(x1)
+            out2 = model(x2)
+            
+            self.assertFalse(torch.allclose(out1, out2))
+            self.assertEqual(out1.shape, (self.batch_size, self.args.class_num))
+            self.assertEqual(out2.shape, (self.batch_size, self.args.class_num))
+
+    def test_clstm_cnn_to_lstm_flow(self):
+        """Test CLSTM model: CNN output to LSTM flow"""
+        from models.model_CLSTM import CLSTM
+        
+        args_clstm = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                              kernel_num=100, kernel_sizes=[3, 4, 5],
+                              lstm_hidden_dim=200, lstm_num_layers=1)
+        
+        model = CLSTM(args_clstm)
+        model.eval()
+        
+        batch_size = 4
+        seq_length = 20
+        x = torch.randint(0, args_clstm.embed_num, (batch_size, seq_length), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            cnn_x = model.dropout(embed)
+            cnn_x = cnn_x.unsqueeze(1)
+            
+            cnn_outputs = [F.relu(conv(cnn_x)).squeeze(3) for conv in model.convs1]
+            cnn_concat = torch.cat(cnn_outputs, 0)
+            cnn_transposed = torch.transpose(cnn_concat, 1, 2)
+            
+            lstm_out, (h_n, c_n) = model.lstm(cnn_transposed)
+            
+            expected_seq_length = len(args_clstm.kernel_sizes) * batch_size
+            expected_batch_size = seq_length
+            self.assertEqual(lstm_out.shape, (expected_seq_length, expected_batch_size, args_clstm.lstm_hidden_dim))
+            self.assertEqual(h_n.shape, (args_clstm.lstm_num_layers, expected_batch_size, args_clstm.lstm_hidden_dim))
+            self.assertEqual(c_n.shape, (args_clstm.lstm_num_layers, expected_batch_size, args_clstm.lstm_hidden_dim))
+
+
+class TestPoolingGateIntegration(unittest.TestCase):
+    """Test integration of pooling and gate modules"""
+
+    def setUp(self):
+        """Set up test environment"""
+        self.args = MockArgs(embed_num=5000, embed_dim=300, class_num=5,
+                             kernel_num=100, kernel_sizes=[3, 4, 5],
+                             lstm_hidden_dim=200, lstm_num_layers=1)
+        self.batch_size = 4
+        self.seq_length = 20
+
+    def test_lstm_pooling_after_gate(self):
+        """Test pooling after LSTM gate operations"""
+        from models.model_LSTM import LSTM
+        
+        model = LSTM(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            lstm_out, (h_n, c_n) = model.lstm(x_view)
+            
+            lstm_out_transposed = torch.transpose(lstm_out, 0, 1)
+            lstm_out_transposed = torch.transpose(lstm_out_transposed, 1, 2)
+            
+            pooled = F.max_pool1d(lstm_out_transposed, lstm_out_transposed.size(2)).squeeze(2)
+            tanhed = F.tanh(pooled)
+            output = model.hidden2label(tanhed)
+            
+            self.assertEqual(output.shape, (self.batch_size, self.args.class_num))
+
+    def test_bigru_pooling_flow(self):
+        """Test BiGRU pooling flow"""
+        from models.model_BiGRU import BiGRU
+        
+        model = BiGRU(self.args)
+        model.eval()
+        
+        x = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            embed = model.embed(x)
+            embed = model.dropout(embed)
+            x_view = embed.view(len(x), embed.size(1), -1)
+            bigru_out, h_n = model.bigru(x_view)
+            
+            bigru_out_transposed = torch.transpose(bigru_out, 0, 1)
+            bigru_out_transposed = torch.transpose(bigru_out_transposed, 1, 2)
+            
+            pooled = F.max_pool1d(bigru_out_transposed, bigru_out_transposed.size(2)).squeeze(2)
+            tanhed = F.tanh(pooled)
+            output = model.hidden2label(tanhed)
+            
+            self.assertEqual(output.shape, (self.batch_size, self.args.class_num))
+
+    def test_cnn_pooling_vs_rnn_pooling_comparison(self):
+        """Compare CNN pooling vs RNN pooling shapes"""
+        from models.model_CNN import CNN_Text
+        from models.model_LSTM import LSTM
+        
+        cnn_model = CNN_Text(self.args)
+        lstm_model = LSTM(self.args)
+        
+        cnn_model.eval()
+        lstm_model.eval()
+        
+        x_cnn = torch.randint(0, self.args.embed_num, (self.batch_size, self.seq_length), dtype=torch.long)
+        x_rnn = torch.randint(0, self.args.embed_num, (self.seq_length, self.batch_size), dtype=torch.long)
+        
+        with torch.no_grad():
+            cnn_output = cnn_model(x_cnn)
+            lstm_output = lstm_model(x_rnn)
+            
+            self.assertEqual(cnn_output.shape, lstm_output.shape)
+            self.assertEqual(cnn_output.shape, (self.batch_size, self.args.class_num))
 
 
 if __name__ == '__main__':
