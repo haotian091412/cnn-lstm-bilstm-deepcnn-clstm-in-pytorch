@@ -22,7 +22,6 @@ st.set_page_config(
 
 DATA_FILE = Path(__file__).parent / "data" / "predictions.json"
 
-@st.cache_data
 def load_data():
     """Load prediction data from JSON file"""
     if not DATA_FILE.exists():
