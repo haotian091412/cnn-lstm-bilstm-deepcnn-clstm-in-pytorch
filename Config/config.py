@@ -117,6 +117,19 @@ class Configurable(myconf):
 
     # Model
     @property
+    def model_name(self):
+        """
+        模型名称（优先使用，替代多个布尔开关）
+        可选值: CNN, HighWay_CNN, DEEP_CNN, DEEP_CNN_MUI, CNN_MUI,
+               LSTM, GRU, BiLSTM, BiLSTM_1, HighWay_BiLSTM_1,
+               CNN_LSTM, CLSTM, CBiLSTM, CGRU, CNN_BiLSTM, BiGRU, CNN_BiGRU
+        """
+        value = self._config.get('Model', 'model_name')
+        if value == "None" or value == "none" or value == "":
+            return None
+        return value
+
+    @property
     def static(self):
         return self._config.getboolean("Model", "static")
 
