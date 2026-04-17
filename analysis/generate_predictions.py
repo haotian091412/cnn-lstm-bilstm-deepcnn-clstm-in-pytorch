@@ -31,12 +31,12 @@ random.seed(seed_num)
 np.random.seed(seed_num)
 
 MODEL_CATEGORIES = {
-    "CNN类": ["CNN", "DeepCNN"],
+    "CNN类": ["CNN", "DeepCNN", "CNN_MUI", "DeepCNN_MUI"],
     "RNN类": ["LSTM", "GRU", "BiLSTM", "BiGRU"],
-    "混合类": ["CNN_LSTM"]
+    "混合类": ["CNN_LSTM", "CNN_BiLSTM", "CNN_BiGRU"]
 }
 
-ALL_MODELS = ["CNN", "DeepCNN", "LSTM", "GRU", "BiLSTM", "BiGRU", "CNN_LSTM"]
+ALL_MODELS = ["CNN", "DeepCNN", "CNN_MUI", "DeepCNN_MUI", "LSTM", "GRU", "BiLSTM", "BiGRU", "CNN_LSTM", "CNN_BiLSTM", "CNN_BiGRU"]
 
 LABEL_MAPPING_2 = {0: "negative", 1: "positive"}
 LABEL_MAPPING_5 = {0: "very negative", 1: "negative", 2: "neutral", 3: "positive", 4: "very positive"}
