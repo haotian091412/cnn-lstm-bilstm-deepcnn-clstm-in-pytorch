@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型对比分析页面</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>文本分类模型对比分析</h1>
+            <p>对比不同模型在文本分类任务上的性能表现</p>
+        </header>
+
+        <div class="control-panel">
+            <div class="filter-group">
+                <label for="model-filter">模型名称筛选:</label>
+                <select id="model-filter">
+                    <option value="">全部模型</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="task-filter">任务类型筛选:</label>
+                <select id="task-filter">
+                    <option value="">全部任务</option>
+                    <option value="SST-2 (2分类)">SST-2 (2分类)</option>
+                    <option value="SST-1 (5分类)">SST-1 (5分类)</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="sort-by">排序依据:</label>
+                <select id="sort-by">
+                    <option value="">默认</option>
+                    <option value="accuracy">准确率 (Accuracy)</option>
+                    <option value="precision">精确率 (Precision)</option>
+                    <option value="recall">召回率 (Recall)</option>
+                    <option value="f1_score">F1分数 (F1-Score)</option>
+                    <option value="parameters">参数量 (M)</option>
+                    <option value="inference_time">推理耗时 (s)</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="sort-order">排序方向:</label>
+                <select id="sort-order">
+                    <option value="desc">降序</option>
+                    <option value="asc">升序</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <button id="reset-btn">重置筛选</button>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="chart-section">
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h3>性能指标对比</h3>
+                        <div class="chart-controls">
+                            <label>
+                                <input type="radio" name="metric-type" value="accuracy" checked> 准确率
+                            </label>
+                            <label>
+                                <input type="radio" name="metric-type" value="f1_score"> F1分数
+                            </label>
+                        </div>
+                    </div>
+                    <div id="performance-chart" class="chart"></div>
+                </div>
+
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h3>模型复杂度与推理耗时</h3>
+                        <div class="chart-controls">
+                            <label>
+                                <input type="radio" name="complexity-type" value="parameters" checked> 参数量
+                            </label>
+                            <label>
+                                <input type="radio" name="complexity-type" value="inference_time"> 推理耗时
+                            </label>
+                        </div>
+                    </div>
+                    <div id="complexity-chart" class="chart"></div>
+                </div>
+            </div>
+
+            <div class="table-section">
+                <div class="table-header">
+                    <h3>模型性能详情</h3>
+                    <span id="data-count">共 0 条数据</span>
+                </div>
+                <div class="table-container">
+                    <table id="model-table">
+                        <thead>
+                            <tr>
+                                <th data-sort="model_name">模型名称 <span class="sort-indicator"></span></th>
+                                <th data-sort="task_type">任务类型 <span class="sort-indicator"></span></th>
+                                <th data-sort="accuracy">准确率 (%) <span class="sort-indicator"></span></th>
+                                <th data-sort="precision">精确率 (%) <span class="sort-indicator"></span></th>
+                                <th data-sort="recall">召回率 (%) <span class="sort-indicator"></span></th>
+                                <th data-sort="f1_score">F1分数 (%) <span class="sort-indicator"></span></th>
+                                <th data-sort="parameters">参数量 (M) <span class="sort-indicator"></span></th>
+                                <th data-sort="inference_time">推理耗时 (s) <span class="sort-indicator"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
