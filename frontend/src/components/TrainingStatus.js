@@ -214,7 +214,7 @@ const TrainingStatus = ({ isTraining, trainingStatus, logs, selectedModel, confi
           size="small"
           style={{ marginTop: 24 }}
         >
-          <Descriptions column={4} size="small">
+          <Descriptions column={1} size="small">
             <Descriptions.Item label="模型">
               <Tag color="blue">{selectedModel}</Tag>
             </Descriptions.Item>

@@ -23,7 +23,6 @@ const ParameterConfig = ({ config, onChange, disabled }) => {
   };
 
   const learningRateMarks = {
-    0.0001: '1e-4',
     0.001: '1e-3',
     0.01: '1e-2',
     0.1: '0.1',
@@ -66,9 +65,9 @@ const ParameterConfig = ({ config, onChange, disabled }) => {
             >
               <div className="slider-with-input">
                 <Slider
-                  min={0.0001}
+                  min={0.001}
                   max={0.1}
-                  step={0.0001}
+                  step={0.001}
                   marks={learningRateMarks}
                   value={config.learningRate}
                   onChange={handleLearningRateChange}
@@ -76,14 +75,14 @@ const ParameterConfig = ({ config, onChange, disabled }) => {
                   className="config-slider"
                 />
                 <InputNumber
-                  min={0.0001}
+                  min={0.001}
                   max={0.1}
-                  step={0.0001}
+                  step={0.001}
                   value={config.learningRate}
                   onChange={handleLearningRateChange}
                   disabled={disabled}
                   className="config-input"
-                  decimal={4}
+                  decimal={3}
                 />
               </div>
             </Form.Item>
