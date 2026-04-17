@@ -1,0 +1,178 @@
+[
+  {
+    "id": 1,
+    "model_name": "CNN",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 84.2943,
+    "precision": 83.52,
+    "recall": 84.15,
+    "f1_score": 83.83,
+    "parameters": 4.5,
+    "inference_time": 0.85
+  },
+  {
+    "id": 2,
+    "model_name": "CNN",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 46.1086,
+    "precision": 45.28,
+    "recall": 46.05,
+    "f1_score": 45.66,
+    "parameters": 4.8,
+    "inference_time": 0.92
+  },
+  {
+    "id": 3,
+    "model_name": "Bi-LSTM",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 86.3262,
+    "precision": 85.87,
+    "recall": 86.25,
+    "f1_score": 86.06,
+    "parameters": 6.2,
+    "inference_time": 1.25
+  },
+  {
+    "id": 4,
+    "model_name": "Bi-LSTM",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 47.9186,
+    "precision": 47.12,
+    "recall": 47.85,
+    "f1_score": 47.48,
+    "parameters": 6.5,
+    "inference_time": 1.32
+  },
+  {
+    "id": 5,
+    "model_name": "Bi-GRU",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 86.7655,
+    "precision": 86.35,
+    "recall": 86.68,
+    "f1_score": 86.51,
+    "parameters": 5.8,
+    "inference_time": 1.15
+  },
+  {
+    "id": 6,
+    "model_name": "Bi-GRU",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 47.6923,
+    "precision": 46.98,
+    "recall": 47.58,
+    "f1_score": 47.28,
+    "parameters": 6.0,
+    "inference_time": 1.20
+  },
+  {
+    "id": 7,
+    "model_name": "LSTM",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 82.56,
+    "precision": 81.92,
+    "recall": 82.45,
+    "f1_score": 82.18,
+    "parameters": 5.1,
+    "inference_time": 1.05
+  },
+  {
+    "id": 8,
+    "model_name": "LSTM",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 44.82,
+    "precision": 44.15,
+    "recall": 44.76,
+    "f1_score": 44.45,
+    "parameters": 5.4,
+    "inference_time": 1.12
+  },
+  {
+    "id": 9,
+    "model_name": "GRU",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 83.12,
+    "precision": 82.58,
+    "recall": 83.02,
+    "f1_score": 82.80,
+    "parameters": 4.9,
+    "inference_time": 0.98
+  },
+  {
+    "id": 10,
+    "model_name": "GRU",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 45.21,
+    "precision": 44.58,
+    "recall": 45.15,
+    "f1_score": 44.86,
+    "parameters": 5.2,
+    "inference_time": 1.05
+  },
+  {
+    "id": 11,
+    "model_name": "CNN-LSTM",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 85.78,
+    "precision": 85.32,
+    "recall": 85.68,
+    "f1_score": 85.50,
+    "parameters": 7.5,
+    "inference_time": 1.45
+  },
+  {
+    "id": 12,
+    "model_name": "CNN-LSTM",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 47.15,
+    "precision": 46.42,
+    "recall": 47.05,
+    "f1_score": 46.73,
+    "parameters": 7.8,
+    "inference_time": 1.52
+  },
+  {
+    "id": 13,
+    "model_name": "DeepCNN",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 84.92,
+    "precision": 84.45,
+    "recall": 84.85,
+    "f1_score": 84.65,
+    "parameters": 8.2,
+    "inference_time": 1.65
+  },
+  {
+    "id": 14,
+    "model_name": "DeepCNN",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 46.85,
+    "precision": 46.12,
+    "recall": 46.75,
+    "f1_score": 46.43,
+    "parameters": 8.5,
+    "inference_time": 1.72
+  },
+  {
+    "id": 15,
+    "model_name": "CLSTM",
+    "task_type": "SST-2 (2分类)",
+    "accuracy": 83.85,
+    "precision": 83.32,
+    "recall": 83.75,
+    "f1_score": 83.53,
+    "parameters": 6.8,
+    "inference_time": 1.35
+  },
+  {
+    "id": 16,
+    "model_name": "CLSTM",
+    "task_type": "SST-1 (5分类)",
+    "accuracy": 45.98,
+    "precision": 45.25,
+    "recall": 45.88,
+    "f1_score": 45.56,
+    "parameters": 7.1,
+    "inference_time": 1.42
+  }
+]
