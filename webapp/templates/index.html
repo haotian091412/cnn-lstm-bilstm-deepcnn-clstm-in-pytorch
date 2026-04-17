@@ -17,9 +17,21 @@
         <div class="control-panel">
             <div class="filter-group">
                 <label for="model-filter">模型名称筛选:</label>
-                <select id="model-filter">
-                    <option value="">全部模型</option>
-                </select>
+                <div class="multiselect-container">
+                    <div class="multiselect-header" id="model-filter-header">
+                        <span id="selected-models-text">全部模型</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </div>
+                    <div class="multiselect-dropdown" id="model-filter-dropdown">
+                        <label class="multiselect-option">
+                            <input type="checkbox" id="select-all-models" checked> 全选
+                        </label>
+                        <div class="multiselect-divider"></div>
+                        <div id="model-checkboxes">
+                            <!-- 模型复选框将通过JavaScript动态添加 -->
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="filter-group">
                 <label for="task-filter">任务类型筛选:</label>

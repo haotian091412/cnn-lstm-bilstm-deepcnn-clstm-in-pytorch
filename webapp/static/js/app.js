@@ -48,15 +48,27 @@ async function loadModelNames() {
 
 // 填充模型筛选器
 function populateModelFilter(names) {
-    const filter = document.getElementById('model-filter');
+    const container = document.getElementById('model-checkboxes');
+    container.innerHTML = '';
     
-    // 保留"全部模型"选项，添加其他模型名称
+    // 添加所有模型的复选框
     names.forEach(name => {
-        const option = document.createElement('option');
-        option.value = name;
-        option.textContent = name;
-        filter.appendChild(option);
+        const label = document.createElement('label');
+        label.className = 'multiselect-option';
+        
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = name;
+        checkbox.className = 'model-checkbox';
+        checkbox.checked = true; // 默认全选
+        
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(' ' + name));
+        container.appendChild(label);
     });
+    
+    // 更新选中的模型文字
+    updateSelectedModelsText();
 }
 
 // 加载模型数据
@@ -324,9 +336,65 @@ function updateDataCount() {
     countElement.textContent = `共 ${filteredData.length} 条数据`;
 }
 
+// 获取选中的模型名称列表
+function getSelectedModels() {
+    const checkboxes = document.querySelectorAll('.model-checkbox:checked');
+    return Array.from(checkboxes).map(cb => cb.value);
+}
+
+// 更新选中的模型文字显示
+function updateSelectedModelsText() {
+    const selectedModels = getSelectedModels();
+    const textElement = document.getElementById('selected-models-text');
+    const allCheckboxes = document.querySelectorAll('.model-checkbox');
+    const selectAllCheckbox = document.getElementById('select-all-models');
+    
+    if (selectedModels.length === 0) {
+        textElement.textContent = '未选择模型';
+    } else if (selectedModels.length === allCheckboxes.length) {
+        textElement.textContent = '全部模型';
+    } else if (selectedModels.length <= 3) {
+        textElement.textContent = selectedModels.join(', ');
+    } else {
+        textElement.textContent = `已选择 ${selectedModels.length} 个模型`;
+    }
+    
+    // 更新全选复选框的状态
+    if (selectAllCheckbox) {
+        if (selectedModels.length === 0) {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = false;
+        } else if (selectedModels.length === allCheckboxes.length) {
+            selectAllCheckbox.checked = true;
+            selectAllCheckbox.indeterminate = false;
+        } else {
+            selectAllCheckbox.checked = false;
+            selectAllCheckbox.indeterminate = true;
+        }
+    }
+}
+
+// 切换下拉菜单的显示/隐藏
+function toggleDropdown() {
+    const header = document.getElementById('model-filter-header');
+    const dropdown = document.getElementById('model-filter-dropdown');
+    
+    header.classList.toggle('active');
+    dropdown.classList.toggle('show');
+}
+
+// 关闭下拉菜单
+function closeDropdown() {
+    const header = document.getElementById('model-filter-header');
+    const dropdown = document.getElementById('model-filter-dropdown');
+    
+    header.classList.remove('active');
+    dropdown.classList.remove('show');
+}
+
 // 应用筛选和排序
 function applyFiltersAndSort() {
-    const modelFilter = document.getElementById('model-filter').value;
+    const selectedModels = getSelectedModels();
     const taskFilter = document.getElementById('task-filter').value;
     const sortBy = document.getElementById('sort-by').value;
     const sortOrder = document.getElementById('sort-order').value;
@@ -334,12 +402,17 @@ function applyFiltersAndSort() {
     // 应用筛选
     filteredData = [...modelData];
     
-    if (modelFilter) {
+    // 按选中的模型筛选
+    if (selectedModels.length > 0) {
         filteredData = filteredData.filter(item => 
-            item.model_name.toLowerCase().includes(modelFilter.toLowerCase())
+            selectedModels.includes(item.model_name)
         );
+    } else {
+        // 如果没有选中任何模型，显示空数据
+        filteredData = [];
     }
     
+    // 按任务类型筛选
     if (taskFilter) {
         filteredData = filteredData.filter(item => item.task_type === taskFilter);
     }
@@ -385,22 +458,89 @@ function updateSortIndicators() {
     });
 }
 
+// 绑定模型复选框的事件监听器
+function bindModelCheckboxListeners() {
+    // 全选复选框
+    const selectAllCheckbox = document.getElementById('select-all-models');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+            const isChecked = this.checked;
+            document.querySelectorAll('.model-checkbox').forEach(checkbox => {
+                checkbox.checked = isChecked;
+            });
+            updateSelectedModelsText();
+            applyFiltersAndSort();
+        });
+    }
+    
+    // 模型复选框（使用事件委托，因为复选框是动态生成的）
+    const modelCheckboxesContainer = document.getElementById('model-checkboxes');
+    if (modelCheckboxesContainer) {
+        modelCheckboxesContainer.addEventListener('change', function(e) {
+            if (e.target && e.target.classList.contains('model-checkbox')) {
+                updateSelectedModelsText();
+                applyFiltersAndSort();
+            }
+        });
+    }
+}
+
 // 绑定事件监听器
 function bindEventListeners() {
-    // 筛选器变化事件
-    document.getElementById('model-filter').addEventListener('change', applyFiltersAndSort);
+    // 多选组件头部点击事件
+    const modelFilterHeader = document.getElementById('model-filter-header');
+    if (modelFilterHeader) {
+        modelFilterHeader.addEventListener('click', function(e) {
+            // 阻止事件冒泡，防止立即触发点击外部关闭
+            e.stopPropagation();
+            toggleDropdown();
+        });
+    }
+    
+    // 点击下拉菜单内部时不关闭
+    const modelFilterDropdown = document.getElementById('model-filter-dropdown');
+    if (modelFilterDropdown) {
+        modelFilterDropdown.addEventListener('click', function(e) {
+            e.stopPropagation();
+        });
+    }
+    
+    // 点击外部区域关闭下拉菜单
+    document.addEventListener('click', function(e) {
+        const container = document.querySelector('.multiselect-container');
+        if (container && !container.contains(e.target)) {
+            closeDropdown();
+        }
+    });
+    
+    // 绑定模型复选框的事件监听器
+    bindModelCheckboxListeners();
+    
+    // 其他筛选器变化事件
     document.getElementById('task-filter').addEventListener('change', applyFiltersAndSort);
     document.getElementById('sort-by').addEventListener('change', applyFiltersAndSort);
     document.getElementById('sort-order').addEventListener('change', applyFiltersAndSort);
     
     // 重置按钮
     document.getElementById('reset-btn').addEventListener('click', function() {
-        document.getElementById('model-filter').value = '';
+        // 重置所有模型复选框为选中状态
+        document.querySelectorAll('.model-checkbox').forEach(checkbox => {
+            checkbox.checked = true;
+        });
+        
+        // 重置其他筛选器
         document.getElementById('task-filter').value = '';
         document.getElementById('sort-by').value = '';
         document.getElementById('sort-order').value = 'desc';
+        
+        // 更新选中的模型文字和全选状态
+        updateSelectedModelsText();
+        
+        // 重置排序状态
         currentSortField = '';
         currentSortOrder = 'desc';
+        
+        // 应用筛选和排序
         applyFiltersAndSort();
     });
     
