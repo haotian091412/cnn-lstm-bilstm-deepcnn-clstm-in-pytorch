@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Interpretability - Text Classification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .highlight-token {
+            transition: all 0.3s ease;
+            cursor: help;
+        }
+        .highlight-token:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tooltip {
+            position: relative;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #1f2937;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 8px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 12px;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+        .bar-chart {
+            height: 20px;
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                        </svg>
+                        <span class="ml-2 text-xl font-bold text-gray-800">Model Interpretability</span>
+                    </div>
+                </div>
+                <div class="flex items-center">
+                    <span class="text-sm text-gray-500">Text Classification Explanation Tool</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                        <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                        </svg>
+                        Input Text
+                    </h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Enter text to analyze:</label>
+                        <textarea 
+                            id="inputText" 
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                            rows="4"
+                            placeholder="e.g., This movie is amazing and very good, but the ending was terrible."
+                        >This movie is amazing and very good, but the ending was terrible and disappointing.</textarea>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Quick Examples:</label>
+                        <div class="space-y-2">
+                            <button onclick="setExample(1)" class="text-sm text-blue-600 hover:text-blue-800 hover:underline">
+                                → Positive: "The product is excellent, works perfectly and I love it!"
+                            </button>
+                            <button onclick="setExample(2)" class="text-sm text-blue-600 hover:text-blue-800 hover:underline">
+                                → Negative: "This is the worst experience ever, very bad service."
+                            </button>
+                            <button onclick="setExample(3)" class="text-sm text-blue-600 hover:text-blue-800 hover:underline">
+                                → Mixed: "Great acting but poor plot and boring dialogue."
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Model:</label>
+                        <select id="modelSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            {% for model in models %}
+                            <option value="{{ model }}">{{ model }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <input type="checkbox" id="compareMode" class="mr-2" onchange="toggleCompareMode()">
+                            Compare Multiple Models
+                        </label>
+                        <div id="compareModelsSection" class="hidden mt-2 pl-6 border-l-2 border-gray-200">
+                            <label class="block text-sm text-gray-600 mb-2">Select models to compare:</label>
+                            <div class="space-y-2">
+                                {% for model in models %}
+                                <label class="flex items-center">
+                                    <input type="checkbox" class="compare-model-checkbox mr-2" value="{{ model }}">
+                                    <span class="text-sm">{{ model }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <button 
+                        id="analyzeBtn" 
+                        onclick="analyzeText()" 
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition duration-200 flex items-center justify-center"
+                    >
+                        <span id="btnText">Analyze & Explain</span>
+                        <div id="btnSpinner" class="loading-spinner ml-2 hidden"></div>
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-lg p-6 mt-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">Color Legend</h3>
+                    <div class="space-y-2">
+                        <div class="flex items-center">
+                            <div class="w-6 h-6 rounded bg-green-500 mr-3" style="opacity: 0.8;"></div>
+                            <span class="text-sm text-gray-700">Strong Positive Contribution</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-6 h-6 rounded bg-green-400 mr-3" style="opacity: 0.4;"></div>
+                            <span class="text-sm text-gray-700">Weak Positive Contribution</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-6 h-6 rounded bg-gray-300 mr-3" style="opacity: 0.2;"></div>
+                            <span class="text-sm text-gray-700">Neutral / No Contribution</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-6 h-6 rounded bg-red-400 mr-3" style="opacity: 0.4;"></div>
+                            <span class="text-sm text-gray-700">Weak Negative Contribution</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-6 h-6 rounded bg-red-500 mr-3" style="opacity: 0.8;"></div>
+                            <span class="text-sm text-gray-700">Strong Negative Contribution</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2">
+                <div id="resultsContainer" class="hidden">
+                    <div id="singleModelResults" class="hidden">
+                        <div class="bg-white rounded-xl shadow-lg p-6 mb-6 fade-in">
+                            <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                                <svg class="w-5 h-5 mr-2 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                Classification Result
+                                <span id="modelNameBadge" class="ml-3 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium"></span>
+                            </h2>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <p class="text-sm text-gray-500 mb-1">Predicted Sentiment</p>
+                                    <p id="predictedSentiment" class="text-2xl font-bold"></p>
+                                </div>
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <p class="text-sm text-gray-500 mb-1">Confidence</p>
+                                    <p id="confidence" class="text-2xl font-bold text-blue-600"></p>
+                                </div>
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <p class="text-sm text-gray-500 mb-1">Probability</p>
+                                    <div class="space-y-1">
+                                        <div class="flex items-center">
+                                            <span class="text-sm w-20">Positive:</span>
+                                            <div class="flex-1 bg-gray-200 rounded-full h-3 overflow-hidden">
+                                                <div id="posProbBar" class="bar-chart bg-green-500 h-full rounded-full"></div>
+                                            </div>
+                                            <span id="posProb" class="text-sm ml-2 w-12 text-right"></span>
+                                        </div>
+                                        <div class="flex items-center">
+                                            <span class="text-sm w-20">Negative:</span>
+                                            <div class="flex-1 bg-gray-200 rounded-full h-3 overflow-hidden">
+                                                <div id="negProbBar" class="bar-chart bg-red-500 h-full rounded-full"></div>
+                                            </div>
+                                            <span id="negProb" class="text-sm ml-2 w-12 text-right"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-lg p-6 mb-6 fade-in">
+                            <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                                <svg class="w-5 h-5 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                </svg>
+                                Attention Heatmap - Word Importance
+                            </h2>
+                            <p class="text-sm text-gray-500 mb-4">Hover over words to see their importance scores</p>
+                            
+                            <div id="highlightedText" class="p-4 bg-gray-50 rounded-lg text-lg leading-relaxed flex flex-wrap gap-2">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="bg-white rounded-xl shadow-lg p-6 fade-in">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                    <svg class="w-5 h-5 mr-2 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                    </svg>
+                                    Top Positive Words
+                                </h3>
+                                <div id="topPositiveWords" class="space-y-2">
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-xl shadow-lg p-6 fade-in">
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                    <svg class="w-5 h-5 mr-2 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                    </svg>
+                                    Top Negative Words
+                                </h3>
+                                <div id="topNegativeWords" class="space-y-2">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-lg p-6 mt-6 fade-in">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Detailed Word Importance Scores</h3>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Word</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Importance Score</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">LIME Score</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Visual</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="wordImportanceTable" class="bg-white divide-y divide-gray-200">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="compareResults" class="hidden">
+                        <div class="bg-white rounded-xl shadow-lg p-6 mb-6 fade-in">
+                            <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                                <svg class="w-5 h-5 mr-2 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                                </svg>
+                                Model Comparison Summary
+                            </h2>
+                            
+                            <div id="comparisonSummary" class="mb-6">
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prediction</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Confidence</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Positive Prob</th>
+                                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Negative Prob</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="comparisonTable" class="bg-white divide-y divide-gray-200">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">Attention Heatmaps by Model</h3>
+                        <div id="compareHeatmaps" class="space-y-6">
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-lg p-6 mt-6 fade-in">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Word Importance Comparison Across Models</h3>
+                            <div id="wordComparisonTable" class="overflow-x-auto">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="welcomeMessage" class="bg-white rounded-xl shadow-lg p-8 text-center">
+                    <svg class="w-16 h-16 text-blue-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                    </svg>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">Model Interpretability Tool</h2>
+                    <p class="text-gray-600 mb-6">Enter text and select a model to see how the model makes decisions.</p>
+                    <div class="text-left max-w-lg mx-auto bg-gray-50 rounded-lg p-4">
+                        <h4 class="font-semibold text-gray-700 mb-2">Features:</h4>
+                        <ul class="space-y-2 text-sm text-gray-600">
+                            <li class="flex items-start">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                <span><strong>Attention Heatmap:</strong> Visualize which words influence the model's decision</span>
+                            </li>
+                            <li class="flex items-start">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                <span><strong>LIME Explanations:</strong> Local interpretable model-agnostic explanations</span>
+                            </li>
+                            <li class="flex items-start">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                <span><strong>Model Comparison:</strong> Compare explanations across different models</span>
+                            </li>
+                            <li class="flex items-start">
+                                <svg class="w-5 h-5 text-green-500 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                <span><strong>Multiple Models:</strong> CNN, LSTM, BiLSTM, GRU, BiGRU, CNN_LSTM</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div id="errorMessage" class="hidden bg-red-50 border border-red-200 rounded-xl p-6">
+                    <div class="flex items-center">
+                        <svg class="w-6 h-6 text-red-500 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span id="errorText" class="text-red-700"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function setExample(num) {
+            const examples = [
+                "The product is excellent, works perfectly and I love it! Great quality and fast shipping.",
+                "This is the worst experience ever, very bad service. The product broke after one use and customer support was terrible.",
+                "Great acting performances but the plot was confusing and the dialogue was boring. Beautiful cinematography though."
+            ];
+            document.getElementById('inputText').value = examples[num - 1];
+        }
+
+        function toggleCompareMode() {
+            const compareMode = document.getElementById('compareMode').checked;
+            const compareSection = document.getElementById('compareModelsSection');
+            const modelSelect = document.getElementById('modelSelect');
+            
+            if (compareMode) {
+                compareSection.classList.remove('hidden');
+                modelSelect.disabled = true;
+            } else {
+                compareSection.classList.add('hidden');
+                modelSelect.disabled = false;
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('btnText').textContent = 'Analyzing...';
+            document.getElementById('btnSpinner').classList.remove('hidden');
+            document.getElementById('analyzeBtn').disabled = true;
+            document.getElementById('analyzeBtn').classList.add('opacity-75');
+        }
+
+        function hideLoading() {
+            document.getElementById('btnText').textContent = 'Analyze & Explain';
+            document.getElementById('btnSpinner').classList.add('hidden');
+            document.getElementById('analyzeBtn').disabled = false;
+            document.getElementById('analyzeBtn').classList.remove('opacity-75');
+        }
+
+        function showError(message) {
+            document.getElementById('errorMessage').classList.remove('hidden');
+            document.getElementById('errorText').textContent = message;
+            document.getElementById('resultsContainer').classList.add('hidden');
+            document.getElementById('welcomeMessage').classList.add('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorMessage').classList.add('hidden');
+        }
+
+        async function analyzeText() {
+            const text = document.getElementById('inputText').value.trim();
+            const compareMode = document.getElementById('compareMode').checked;
+            
+            if (!text) {
+                showError('Please enter some text to analyze.');
+                return;
+            }
+
+            hideError();
+            showLoading();
+
+            try {
+                let response;
+                let data;
+
+                if (compareMode) {
+                    const selectedModels = Array.from(document.querySelectorAll('.compare-model-checkbox:checked')).map(cb => cb.value);
+                    
+                    if (selectedModels.length < 2) {
+                        hideLoading();
+                        showError('Please select at least 2 models to compare.');
+                        return;
+                    }
+
+                    response = await fetch('/compare', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                        },
+                        body: new URLSearchParams({
+                            'text': text,
+                            'models[]': selectedModels
+                        })
+                    });
+                    
+                    data = await response.json();
+                    
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    
+                    displayCompareResults(data);
+                } else {
+                    const modelName = document.getElementById('modelSelect').value;
+                    
+                    response = await fetch('/explain', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                        },
+                        body: `text=${encodeURIComponent(text)}&model=${modelName}`
+                    });
+                    
+                    data = await response.json();
+                    
+                    if (data.error) {
+                        throw new Error(data.error);
+                    }
+                    
+                    displaySingleModelResults(data);
+                }
+            } catch (error) {
+                showError('An error occurred: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displaySingleModelResults(data) {
+            document.getElementById('resultsContainer').classList.remove('hidden');
+            document.getElementById('singleModelResults').classList.remove('hidden');
+            document.getElementById('compareResults').classList.add('hidden');
+            document.getElementById('welcomeMessage').classList.add('hidden');
+
+            document.getElementById('modelNameBadge').textContent = data.model;
+
+            const sentiment = data.prediction.sentiment;
+            const sentimentEl = document.getElementById('predictedSentiment');
+            sentimentEl.textContent = sentiment.charAt(0).toUpperCase() + sentiment.slice(1);
+            sentimentEl.className = 'text-2xl font-bold ' + 
+                (sentiment === 'positive' ? 'text-green-600' : sentiment === 'negative' ? 'text-red-600' : 'text-gray-600');
+
+            document.getElementById('confidence').textContent = (data.prediction.confidence * 100).toFixed(1) + '%';
+
+            const posProb = data.prediction.probabilities.positive;
+            const negProb = data.prediction.probabilities.negative;
+            document.getElementById('posProb').textContent = (posProb * 100).toFixed(1) + '%';
+            document.getElementById('negProb').textContent = (negProb * 100).toFixed(1) + '%';
+            document.getElementById('posProbBar').style.width = (posProb * 100) + '%';
+            document.getElementById('negProbBar').style.width = (negProb * 100) + '%';
+
+            const highlightedContainer = document.getElementById('highlightedText');
+            highlightedContainer.innerHTML = '';
+            data.highlighted_tokens.forEach(token => {
+                const span = document.createElement('span');
+                span.className = 'highlight-token inline-block px-2 py-1 rounded-md tooltip';
+                span.style.backgroundColor = token.color;
+                const scoreDisplay = token.score !== 0 ? token.score.toFixed(3) : '0.000';
+                span.innerHTML = `
+                    ${token.token}
+                    <span class="tooltiptext">
+                        Word: ${token.token}<br>
+                        Score: ${scoreDisplay}<br>
+                        Sentiment: ${token.sentiment}
+                    </span>
+                `;
+                highlightedContainer.appendChild(span);
+            });
+
+            const positiveContainer = document.getElementById('topPositiveWords');
+            positiveContainer.innerHTML = '';
+            if (data.top_positive.length === 0) {
+                positiveContainer.innerHTML = '<p class="text-gray-500 text-sm">No strongly positive words detected</p>';
+            } else {
+                data.top_positive.forEach(word => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center';
+                    const barWidth = Math.min(100, Math.abs(word.score) * 100);
+                    div.innerHTML = `
+                        <span class="text-sm w-24 truncate">${word.token}</span>
+                        <div class="flex-1 bg-gray-200 rounded-full h-4 overflow-hidden mx-2">
+                            <div class="bg-green-500 h-full rounded-full transition-all duration-500" style="width: ${barWidth}%"></div>
+                        </div>
+                        <span class="text-sm text-gray-600 w-16 text-right">${word.score.toFixed(2)}</span>
+                    `;
+                    positiveContainer.appendChild(div);
+                });
+            }
+
+            const negativeContainer = document.getElementById('topNegativeWords');
+            negativeContainer.innerHTML = '';
+            if (data.top_negative.length === 0) {
+                negativeContainer.innerHTML = '<p class="text-gray-500 text-sm">No strongly negative words detected</p>';
+            } else {
+                data.top_negative.forEach(word => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center';
+                    const barWidth = Math.min(100, Math.abs(word.score) * 100);
+                    div.innerHTML = `
+                        <span class="text-sm w-24 truncate">${word.token}</span>
+                        <div class="flex-1 bg-gray-200 rounded-full h-4 overflow-hidden mx-2">
+                            <div class="bg-red-500 h-full rounded-full transition-all duration-500" style="width: ${barWidth}%"></div>
+                        </div>
+                        <span class="text-sm text-gray-600 w-16 text-right">${word.score.toFixed(2)}</span>
+                    `;
+                    negativeContainer.appendChild(div);
+                });
+            }
+
+            const tableBody = document.getElementById('wordImportanceTable');
+            tableBody.innerHTML = '';
+            data.word_importance.forEach(word => {
+                const row = document.createElement('tr');
+                const barWidth = Math.min(100, Math.abs(word.score) * 100);
+                const barColor = word.score > 0 ? 'bg-green-500' : word.score < 0 ? 'bg-red-500' : 'bg-gray-400';
+                row.innerHTML = `
+                    <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${word.token}</td>
+                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">${word.score.toFixed(3)}</td>
+                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">${word.lime_score ? word.lime_score.toFixed(3) : 'N/A'}</td>
+                    <td class="px-4 py-2 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="w-32 bg-gray-200 rounded-full h-3 overflow-hidden">
+                                <div class="${barColor} h-full rounded-full" style="width: ${barWidth}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        function displayCompareResults(data) {
+            document.getElementById('resultsContainer').classList.remove('hidden');
+            document.getElementById('singleModelResults').classList.add('hidden');
+            document.getElementById('compareResults').classList.remove('hidden');
+            document.getElementById('welcomeMessage').classList.add('hidden');
+
+            const summaryEl = document.getElementById('comparisonSummary');
+            const predictions = data.comparison_summary.predictions;
+            const allSameSentiment = Object.values(predictions).every(p => p.sentiment === Object.values(predictions)[0].sentiment);
+            
+            summaryEl.innerHTML = `
+                <div class="p-4 rounded-lg ${allSameSentiment ? 'bg-green-50' : 'bg-yellow-50'}">
+                    <p class="text-sm ${allSameSentiment ? 'text-green-700' : 'text-yellow-700'}">
+                        <strong>${allSameSentiment ? '✓ All models agree!' : '⚠ Models have different predictions'}</strong>
+                    </p>
+                    <p class="text-xs text-gray-600 mt-1">
+                        Comparing ${data.models_compared.length} models: ${data.models_compared.join(', ')}
+                    </p>
+                </div>
+            `;
+
+            const tableBody = document.getElementById('comparisonTable');
+            tableBody.innerHTML = '';
+            data.results.forEach(result => {
+                const row = document.createElement('tr');
+                const sentimentColor = result.prediction.sentiment === 'positive' ? 'text-green-600' : 
+                                       result.prediction.sentiment === 'negative' ? 'text-red-600' : 'text-gray-600';
+                row.innerHTML = `
+                    <td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${result.model}</td>
+                    <td class="px-4 py-2 whitespace-nowrap text-sm ${sentimentColor} font-medium">
+                        ${result.prediction.sentiment.charAt(0).toUpperCase() + result.prediction.sentiment.slice(1)}
+                    </td>
+                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">
+                        ${(result.prediction.confidence * 100).toFixed(1)}%
+                    </td>
+                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">
+                        ${(result.prediction.probabilities.positive * 100).toFixed(1)}%
+                    </td>
+                    <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">
+                        ${(result.prediction.probabilities.negative * 100).toFixed(1)}%
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+
+            const heatmapsContainer = document.getElementById('compareHeatmaps');
+            heatmapsContainer.innerHTML = '';
+            data.results.forEach(result => {
+                const div = document.createElement('div');
+                div.className = 'bg-white rounded-xl shadow-lg p-6 fade-in';
+                
+                const sentimentBadge = result.prediction.sentiment === 'positive' ? 'bg-green-100 text-green-800' :
+                                        result.prediction.sentiment === 'negative' ? 'bg-red-100 text-red-800' : 
+                                        'bg-gray-100 text-gray-800';
+                
+                let tokensHtml = '';
+                result.highlighted_tokens.forEach(token => {
+                    tokensHtml += `
+                        <span class="highlight-token inline-block px-2 py-1 rounded-md tooltip" style="background-color: ${token.color}">
+                            ${token.token}
+                            <span class="tooltiptext">
+                                Word: ${token.token}<br>
+                                Score: ${token.score.toFixed(3)}<br>
+                                Sentiment: ${token.sentiment}
+                            </span>
+                        </span>
+                    `;
+                });
+
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="text-lg font-semibold text-gray-800">${result.model}</h4>
+                        <span class="px-3 py-1 ${sentimentBadge} rounded-full text-sm font-medium">
+                            ${result.prediction.sentiment.charAt(0).toUpperCase() + result.prediction.sentiment.slice(1)} 
+                            (${(result.prediction.confidence * 100).toFixed(1)}%)
+                        </span>
+                    </div>
+                    <div class="p-4 bg-gray-50 rounded-lg text-lg leading-relaxed flex flex-wrap gap-2">
+                        ${tokensHtml}
+                    </div>
+                `;
+                heatmapsContainer.appendChild(div);
+            });
+
+            const comparisonTable = document.getElementById('wordComparisonTable');
+            const allTokens = new Set();
+            data.results.forEach(result => {
+                result.highlighted_tokens.forEach(token => {
+                    allTokens.add(token.token);
+                });
+            });
+
+            let tableHtml = `
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Word</th>
+                            ${data.results.map(r => `<th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">${r.model}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+            `;
+
+            allTokens.forEach(token => {
+                tableHtml += `<tr>`;
+                tableHtml += `<td class="px-4 py-2 whitespace-nowrap text-sm font-medium text-gray-900">${token}</td>`;
+                
+                data.results.forEach(result => {
+                    const tokenData = result.highlighted_tokens.find(t => t.token === token);
+                    const score = tokenData ? tokenData.score : 0;
+                    const barWidth = Math.min(100, Math.abs(score) * 100);
+                    const barColor = score > 0 ? 'bg-green-500' : score < 0 ? 'bg-red-500' : 'bg-gray-300';
+                    
+                    tableHtml += `
+                        <td class="px-4 py-2">
+                            <div class="flex items-center">
+                                <div class="w-20 bg-gray-200 rounded-full h-3 overflow-hidden mr-2">
+                                    <div class="${barColor} h-full rounded-full" style="width: ${barWidth}%"></div>
+                                </div>
+                                <span class="text-xs text-gray-500">${score.toFixed(2)}</span>
+                            </div>
+                        </td>
+                    `;
+                });
+                
+                tableHtml += `</tr>`;
+            });
+
+            tableHtml += `
+                    </tbody>
+                </table>
+            `;
+            
+            comparisonTable.innerHTML = tableHtml;
+        }
+    </script>
+</body>
+</html>
