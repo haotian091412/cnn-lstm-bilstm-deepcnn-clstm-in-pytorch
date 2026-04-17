@@ -13,9 +13,9 @@ import api from './services/api';
 const { Option } = Select;
 
 const MODEL_CATEGORIES = {
-  cnn: { name: 'CNN类', models: ['CNN', 'DeepCNN', 'Highway_CNN'] },
-  rnn: { name: 'RNN类', models: ['LSTM', 'GRU', 'BiLSTM', 'BiGRU'] },
-  hybrid: { name: '混合类', models: ['CNN_LSTM', 'CNN_BiLSTM', 'CLSTM'] }
+  cnn: { name: 'CNN类', models: ['CNN', 'DeepCNN', 'Highway_CNN', 'CNN_MUI', 'DeepCNN_MUI'] },
+  rnn: { name: 'RNN类', models: ['LSTM', 'GRU', 'BiLSTM', 'BiGRU', 'BiLSTM_1', 'Highway_BiLSTM_1'] },
+  hybrid: { name: '混合类', models: ['CNN_LSTM', 'CNN_BiLSTM', 'CLSTM', 'CNN_BiGRU', 'CBiLSTM', 'CGRU'] }
 };
 
 const TASK_TYPES = [

@@ -7,15 +7,15 @@ from collections import defaultdict
 random.seed(42)
 
 MODEL_CATEGORIES = {
-    'cnn': ['CNN', 'DeepCNN', 'Highway_CNN'],
-    'rnn': ['LSTM', 'GRU', 'BiLSTM', 'BiGRU'],
-    'hybrid': ['CNN_LSTM', 'CNN_BiLSTM', 'CLSTM']
+    'cnn': ['CNN', 'DeepCNN', 'Highway_CNN', 'CNN_MUI', 'DeepCNN_MUI'],
+    'rnn': ['LSTM', 'GRU', 'BiLSTM', 'BiGRU', 'BiLSTM_1', 'Highway_BiLSTM_1'],
+    'hybrid': ['CNN_LSTM', 'CNN_BiLSTM', 'CLSTM', 'CNN_BiGRU', 'CBiLSTM', 'CGRU']
 }
 
 ALL_MODELS = [
-    'CNN', 'DeepCNN', 'Highway_CNN',
-    'LSTM', 'GRU', 'BiLSTM', 'BiGRU',
-    'CNN_LSTM', 'CNN_BiLSTM', 'CLSTM'
+    'CNN', 'DeepCNN', 'Highway_CNN', 'CNN_MUI', 'DeepCNN_MUI',
+    'LSTM', 'GRU', 'BiLSTM', 'BiGRU', 'BiLSTM_1', 'Highway_BiLSTM_1',
+    'CNN_LSTM', 'CNN_BiLSTM', 'CLSTM', 'CNN_BiGRU', 'CBiLSTM', 'CGRU'
 ]
 
 FIVE_CLASS_LABELS = ['very negative', 'negative', 'neutral', 'positive', 'very positive']
