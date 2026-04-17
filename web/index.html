@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型结构可视化对比</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>深度学习模型结构可视化</h1>
+            <p class="subtitle">直观对比不同模型的结构、参数量和计算复杂度</p>
+        </header>
+
+        <section class="model-selection">
+            <h2>选择模型进行对比</h2>
+            <p class="hint">点击模型卡片选择/取消选择，最多选择2个模型进行对比</p>
+            <div class="models-grid" id="modelsGrid">
+                <!-- 模型卡片将通过JS动态生成 -->
+            </div>
+        </section>
+
+        <section class="comparison-section" id="comparisonSection" style="display: none;">
+            <h2>模型对比</h2>
+            <div class="comparison-container">
+                <div class="comparison-tabs">
+                    <button class="tab-btn active" data-tab="structure">结构对比</button>
+                    <button class="tab-btn" data-tab="layers">层数对比</button>
+                    <button class="tab-btn" data-tab="params">参数量对比</button>
+                    <button class="tab-btn" data-tab="complexity">计算复杂度</button>
+                </div>
+                <div class="tab-content" id="tabContent">
+                    <!-- 对比内容将通过JS动态生成 -->
+                </div>
+            </div>
+        </section>
+
+        <section class="model-details" id="modelDetails" style="display: none;">
+            <h2>模型详情</h2>
+            <div class="model-detail-content" id="modelDetailContent">
+                <!-- 模型详情将通过JS动态生成 -->
+            </div>
+        </section>
+    </div>
+
+    <script src="data/models.js"></script>
+    <script src="components/ModelGraph.js"></script>
+    <script src="components/ComparePanel.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
