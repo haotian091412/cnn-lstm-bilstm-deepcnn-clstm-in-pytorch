@@ -1,0 +1,196 @@
+.training-status {
+  width: 100%;
+}
+
+.status-panel-card {
+  height: 100%;
+}
+
+.status-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.status-icon-large {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f0f5ff 0%, #f9f0ff 100%);
+  border-radius: 16px;
+  font-size: 32px;
+}
+
+.status-icon-large .ant-spin-dot-item {
+  background-color: #1890ff;
+}
+
+.status-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.status-tag-large {
+  font-size: 14px;
+  padding: 4px 12px;
+  margin: 0;
+}
+
+.current-model {
+  font-size: 13px;
+  color: #595959;
+}
+
+.current-model strong {
+  color: #262626;
+}
+
+.status-divider {
+  margin: 16px 0;
+}
+
+.progress-section {
+  margin-bottom: 8px;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.progress-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #262626;
+}
+
+.progress-value {
+  font-size: 13px;
+  color: #8c8c8c;
+  font-family: 'Consolas', 'Monaco', monospace;
+}
+
+.main-progress {
+  margin-bottom: 8px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-size: 20px;
+}
+
+.stat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #262626;
+  font-family: 'Consolas', 'Monaco', monospace;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.log-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.log-card .ant-card-body {
+  flex: 1;
+  padding: 12px;
+}
+
+.empty-logs {
+  padding: 40px 0;
+}
+
+.log-container {
+  background: #1e1e1e;
+  border-radius: 6px;
+  padding: 12px;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  max-height: 380px;
+  min-height: 300px;
+  overflow-y: auto;
+  color: #d4d4d4;
+}
+
+.log-line {
+  margin-bottom: 2px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log-time {
+  color: #858585;
+  margin-right: 8px;
+}
+
+.log-message {
+  display: inline;
+}
+
+.log-container .log-info {
+  color: #4ec9b0;
+}
+
+.log-container .log-success {
+  color: #6a9955;
+}
+
+.log-container .log-warning {
+  color: #dcdcaa;
+}
+
+.log-container .log-error {
+  color: #f48771;
+}
+
+.log-container .log-default {
+  color: #d4d4d4;
+}
+
+.config-detail-card {
+  background: linear-gradient(135deg, #fafafa 0%, #ffffff 100%);
+}
+
+.config-detail-card .ant-descriptions-item-label {
+  font-weight: 500;
+  color: #8c8c8c;
+}
+
+.config-detail-card .ant-descriptions-item-content {
+  color: #262626;
+  font-family: 'Consolas', 'Monaco', monospace;
+}
