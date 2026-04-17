@@ -311,6 +311,16 @@ class EmbeddingVisualizer {
             points.forEach((point, index) => {
                 const label = point.label;
                 if (!groups[label]) {
+                    let color = '#1f77b4';
+                    if (point.label_color) {
+                        color = point.label_color;
+                    } else if (point.color) {
+                        color = point.color;
+                    } else if (data.label_stats && data.label_stats[label]) {
+                        color = data.label_stats[label].color;
+                    } else if (data.label_color_map && data.label_color_map[label]) {
+                        color = data.label_color_map[label];
+                    }
                     groups[label] = {
                         x: [],
                         y: [],
@@ -318,7 +328,7 @@ class EmbeddingVisualizer {
                         labels: [],
                         ids: [],
                         models: [],
-                        color: point.color || (data.label_stats && data.label_stats[label] ? data.label_stats[label].color : '#1f77b4')
+                        color: color
                     };
                 }
                 groups[label].x.push(point.x);
