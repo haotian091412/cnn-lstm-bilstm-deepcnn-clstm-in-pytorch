@@ -11,6 +11,7 @@ import datetime
 import Config.config as configurable
 import torch
 import torchtext.data as data
+from models import create_model, get_model_file, get_trainer_type, get_available_models
 from models.model_CNN import CNN_Text
 from models.model_HighWay_CNN import HighWay_CNN
 from models.model_DeepCNN import DEEP_CNN
@@ -239,79 +240,139 @@ def update_arguments():
         os.makedirs(config.save_dir)
 
 
+def get_model_name_from_config():
+    """
+    从旧的布尔开关配置中推断 model_name（向后兼容）
+    """
+    if config.CNN:
+        return "CNN"
+    elif config.DEEP_CNN:
+        return "DEEP_CNN"
+    elif config.DEEP_CNN_MUI:
+        return "DEEP_CNN_MUI"
+    elif config.LSTM:
+        return "LSTM"
+    elif config.GRU:
+        return "GRU"
+    elif config.BiLSTM:
+        return "BiLSTM"
+    elif config.BiLSTM_1:
+        return "BiLSTM_1"
+    elif config.CNN_LSTM:
+        return "CNN_LSTM"
+    elif config.CLSTM:
+        return "CLSTM"
+    elif config.CBiLSTM:
+        return "CBiLSTM"
+    elif config.CGRU:
+        return "CGRU"
+    elif config.CNN_BiLSTM:
+        return "CNN_BiLSTM"
+    elif config.BiGRU:
+        return "BiGRU"
+    elif config.CNN_BiGRU:
+        return "CNN_BiGRU"
+    elif config.CNN_MUI:
+        return "CNN_MUI"
+    elif config.HighWay_CNN:
+        return "HighWay_CNN"
+    elif config.HighWay_BiLSTM_1:
+        return "HighWay_BiLSTM_1"
+    else:
+        available = ", ".join(get_available_models())
+        raise ValueError(
+            "No model selected. Please set 'model_name' in config.cfg. "
+            f"Available models: {available}"
+        )
+
+
 def load_model():
+    """
+    加载模型
+    优先使用 model_name（新方式），如果未设置则回退到旧的布尔开关方式
+    """
     model = None
     if config.snapshot is None:
-        if config.CNN:
-            print("loading CNN model.....")
-            model = CNN_Text(config)
-            # save model in this time
-            shutil.copy("./models/model_CNN.py", "./snapshot/" + config.mulu)
-        elif config.DEEP_CNN:
-            print("loading DEEP_CNN model......")
-            model = DEEP_CNN(config)
-            shutil.copy("./models/model_DeepCNN.py", "./snapshot/" + config.mulu)
-        elif config.DEEP_CNN_MUI:
-            print("loading DEEP_CNN_MUI model......")
-            model = DEEP_CNN_MUI(config)
-            shutil.copy("./models/model_DeepCNN_MUI.py", "./snapshot/" + config.mulu)
-        elif config.LSTM:
-            print("loading LSTM model......")
-            model = LSTM(config)
-            shutil.copy("./models/model_LSTM.py", "./snapshot/" + config.mulu)
-        elif config.GRU:
-            print("loading GRU model......")
-            model = GRU(config)
-            shutil.copy("./models/model_GRU.py", "./snapshot/" + config.mulu)
-        elif config.BiLSTM:
-            print("loading BiLSTM model......")
-            model = BiLSTM(config)
-            shutil.copy("./models/model_BiLSTM.py", "./snapshot/" + config.mulu)
-        elif config.BiLSTM_1:
-            print("loading BiLSTM_1 model......")
-            # model = model_BiLSTM_lexicon.BiLSTM_1(config)
-            model = BiLSTM_1(config)
-            shutil.copy("./models/model_BiLSTM_1.py", "./snapshot/" + config.mulu)
-        elif config.CNN_LSTM:
-            print("loading CNN_LSTM model......")
-            model = CNN_LSTM(config)
-            shutil.copy("./models/model_CNN_LSTM.py", "./snapshot/" + config.mulu)
-        elif config.CLSTM:
-            print("loading CLSTM model......")
-            model = CLSTM(config)
-            shutil.copy("./models/model_CLSTM.py", "./snapshot/" + config.mulu)
-        elif config.CBiLSTM:
-            print("loading CBiLSTM model......")
-            model = CBiLSTM(config)
-            shutil.copy("./models/model_CBiLSTM.py", "./snapshot/" + config.mulu)
-        elif config.CGRU:
-            print("loading CGRU model......")
-            model = CGRU(config)
-            shutil.copy("./models/model_CGRU.py", "./snapshot/" + config.mulu)
-        elif config.CNN_BiLSTM:
-            print("loading CNN_BiLSTM model......")
-            model = CNN_BiLSTM(config)
-            shutil.copy("./models/model_CNN_BiLSTM.py", "./snapshot/" + config.mulu)
-        elif config.BiGRU:
-            print("loading BiGRU model......")
-            model = BiGRU(config)
-            shutil.copy("./models/model_BiGRU.py", "./snapshot/" + config.mulu)
-        elif config.CNN_BiGRU:
-            print("loading CNN_BiGRU model......")
-            model = CNN_BiGRU(config)
-            shutil.copy("./models/model_CNN_BiGRU.py", "./snapshot/" + config.mulu)
-        elif config.CNN_MUI:
-            print("loading CNN_MUI model......")
-            model = CNN_MUI(config)
-            shutil.copy("./models/model_CNN_MUI.py", "./snapshot/" + config.mulu)
-        elif config.HighWay_CNN is True:
-            print("loading HighWay_CNN model......")
-            model = HighWay_CNN(config)
-            shutil.copy("./models/model_HighWay_CNN.py", "./snapshot/" + config.mulu)
-        elif config.HighWay_BiLSTM_1 is True:
-            print("loading HighWay_BiLSTM_1 model......")
-            model = HighWay_BiLSTM_1(config)
-            shutil.copy("./models/model_HighWay_BiLSTM_1.py", "./snapshot/" + config.mulu)
+        # 优先使用 model_name（新方式）
+        if config.model_name is not None:
+            model_name = config.model_name
+            print(f"Using model_name: {model_name}")
+            model = create_model(model_name, config)
+            model_file = get_model_file(model_name)
+            shutil.copy(f"./models/{model_file}", "./snapshot/" + config.mulu)
+        else:
+            # 回退到旧的布尔开关方式（向后兼容）
+            print("Warning: Using legacy boolean switches (deprecated). "
+                  "Please use 'model_name' instead.")
+            model_name = get_model_name_from_config()
+            if model_name == "CNN":
+                print("loading CNN model.....")
+                model = CNN_Text(config)
+                shutil.copy("./models/model_CNN.py", "./snapshot/" + config.mulu)
+            elif model_name == "DEEP_CNN":
+                print("loading DEEP_CNN model......")
+                model = DEEP_CNN(config)
+                shutil.copy("./models/model_DeepCNN.py", "./snapshot/" + config.mulu)
+            elif model_name == "DEEP_CNN_MUI":
+                print("loading DEEP_CNN_MUI model......")
+                model = DEEP_CNN_MUI(config)
+                shutil.copy("./models/model_DeepCNN_MUI.py", "./snapshot/" + config.mulu)
+            elif model_name == "LSTM":
+                print("loading LSTM model......")
+                model = LSTM(config)
+                shutil.copy("./models/model_LSTM.py", "./snapshot/" + config.mulu)
+            elif model_name == "GRU":
+                print("loading GRU model......")
+                model = GRU(config)
+                shutil.copy("./models/model_GRU.py", "./snapshot/" + config.mulu)
+            elif model_name == "BiLSTM":
+                print("loading BiLSTM model......")
+                model = BiLSTM(config)
+                shutil.copy("./models/model_BiLSTM.py", "./snapshot/" + config.mulu)
+            elif model_name == "BiLSTM_1":
+                print("loading BiLSTM_1 model......")
+                model = BiLSTM_1(config)
+                shutil.copy("./models/model_BiLSTM_1.py", "./snapshot/" + config.mulu)
+            elif model_name == "CNN_LSTM":
+                print("loading CNN_LSTM model......")
+                model = CNN_LSTM(config)
+                shutil.copy("./models/model_CNN_LSTM.py", "./snapshot/" + config.mulu)
+            elif model_name == "CLSTM":
+                print("loading CLSTM model......")
+                model = CLSTM(config)
+                shutil.copy("./models/model_CLSTM.py", "./snapshot/" + config.mulu)
+            elif model_name == "CBiLSTM":
+                print("loading CBiLSTM model......")
+                model = CBiLSTM(config)
+                shutil.copy("./models/model_CBiLSTM.py", "./snapshot/" + config.mulu)
+            elif model_name == "CGRU":
+                print("loading CGRU model......")
+                model = CGRU(config)
+                shutil.copy("./models/model_CGRU.py", "./snapshot/" + config.mulu)
+            elif model_name == "CNN_BiLSTM":
+                print("loading CNN_BiLSTM model......")
+                model = CNN_BiLSTM(config)
+                shutil.copy("./models/model_CNN_BiLSTM.py", "./snapshot/" + config.mulu)
+            elif model_name == "BiGRU":
+                print("loading BiGRU model......")
+                model = BiGRU(config)
+                shutil.copy("./models/model_BiGRU.py", "./snapshot/" + config.mulu)
+            elif model_name == "CNN_BiGRU":
+                print("loading CNN_BiGRU model......")
+                model = CNN_BiGRU(config)
+                shutil.copy("./models/model_CNN_BiGRU.py", "./snapshot/" + config.mulu)
+            elif model_name == "CNN_MUI":
+                print("loading CNN_MUI model......")
+                model = CNN_MUI(config)
+                shutil.copy("./models/model_CNN_MUI.py", "./snapshot/" + config.mulu)
+            elif model_name == "HighWay_CNN":
+                print("loading HighWay_CNN model......")
+                model = HighWay_CNN(config)
+                shutil.copy("./models/model_HighWay_CNN.py", "./snapshot/" + config.mulu)
+            elif model_name == "HighWay_BiLSTM_1":
+                print("loading HighWay_BiLSTM_1 model......")
+                model = HighWay_BiLSTM_1(config)
+                shutil.copy("./models/model_HighWay_BiLSTM_1.py", "./snapshot/" + config.mulu)
         print(model)
     else:
         print('\nLoading model from [%s]...' % config.snapshot)
@@ -348,57 +409,70 @@ def start_train(model, train_iter, dev_iter, test_iter):
         torch.set_num_threads(config.num_threads)
         if os.path.exists("./Test_Result.txt"):
             os.remove("./Test_Result.txt")
-        if config.CNN:
-            print("CNN training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.DEEP_CNN:
-            print("DEEP_CNN training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.LSTM:
-            print("LSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.GRU:
-            print("GRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.BiLSTM:
-            print("BiLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.BiLSTM_1:
-            print("BiLSTM_1 training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CNN_LSTM:
-            print("CNN_LSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CLSTM:
-            print("CLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CBiLSTM:
-            print("CBiLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CGRU:
-            print("CGRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CNN_BiLSTM:
-            print("CNN_BiLSTM training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.BiGRU:
-            print("BiGRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CNN_BiGRU:
-            print("CNN_BiGRU training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.CNN_MUI:
-            print("CNN_MUI training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.DEEP_CNN_MUI:
-            print("DEEP_CNN_MUI training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.HighWay_CNN is True:
-            print("HighWay_CNN training start......")
-            model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
-        elif config.HighWay_BiLSTM_1 is True:
-            print("HighWay_BiLSTM_1 training start......")
-            model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        
+        # 优先使用 model_name（新方式）
+        if config.model_name is not None:
+            trainer_type = get_trainer_type(config.model_name)
+            print(f"{config.model_name} training start......")
+            if trainer_type == "CNN":
+                model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            else:
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+        else:
+            # 回退到旧的布尔开关方式（向后兼容）
+            print("Warning: Using legacy boolean switches (deprecated). "
+                  "Please use 'model_name' instead.")
+            if config.CNN:
+                print("CNN training start......")
+                model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.DEEP_CNN:
+                print("DEEP_CNN training start......")
+                model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.LSTM:
+                print("LSTM training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.GRU:
+                print("GRU training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.BiLSTM:
+                print("BiLSTM training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.BiLSTM_1:
+                print("BiLSTM_1 training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CNN_LSTM:
+                print("CNN_LSTM training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CLSTM:
+                print("CLSTM training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CBiLSTM:
+                print("CBiLSTM training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CGRU:
+                print("CGRU training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CNN_BiLSTM:
+                print("CNN_BiLSTM training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.BiGRU:
+                print("BiGRU training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CNN_BiGRU:
+                print("CNN_BiGRU training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.CNN_MUI:
+                print("CNN_MUI training start......")
+                model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.DEEP_CNN_MUI:
+                print("DEEP_CNN_MUI training start......")
+                model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.HighWay_CNN is True:
+                print("HighWay_CNN training start......")
+                model_count = train_ALL_CNN.train(train_iter, dev_iter, test_iter, model, config)
+            elif config.HighWay_BiLSTM_1 is True:
+                print("HighWay_BiLSTM_1 training start......")
+                model_count = train_ALL_LSTM.train(train_iter, dev_iter, test_iter, model, config)
         print("Model_count", model_count)
         resultlist = []
         if os.path.exists("./Test_Result.txt"):
