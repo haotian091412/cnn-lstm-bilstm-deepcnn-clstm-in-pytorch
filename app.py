@@ -287,7 +287,6 @@ class EmbeddingVisualizer:
                 n_components=n_components,
                 perplexity=min(perplexity, len(embeddings) - 1),
                 random_state=random_state,
-                n_iter=1000,
                 verbose=0
             )
             reduced = tsne.fit_transform(embeddings)
