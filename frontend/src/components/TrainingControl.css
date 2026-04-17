@@ -1,0 +1,87 @@
+.training-control {
+  width: 100%;
+}
+
+.status-section {
+  display: flex;
+  align-items: center;
+}
+
+.status-label {
+  font-size: 14px;
+  color: #595959;
+  font-weight: 500;
+}
+
+.status-tag {
+  font-size: 14px;
+  padding: 4px 12px;
+}
+
+.button-section {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.control-btn {
+  min-width: 120px;
+  height: 44px;
+  font-weight: 500;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+}
+
+.start-btn {
+  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+  border: none;
+}
+
+.start-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
+}
+
+.start-btn:disabled {
+  background: #d9d9d9;
+  border-color: #d9d9d9;
+}
+
+.stop-btn {
+  background: linear-gradient(135deg, #ff4d4f 0%, #cf1322 100%);
+  border: none;
+}
+
+.stop-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ff7875 0%, #ff4d4f 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(255, 77, 79, 0.4);
+}
+
+.control-alert {
+  margin-top: 20px;
+  border-radius: 6px;
+}
+
+.ready-info {
+  margin-top: 20px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #f6ffed 0%, #ffffff 100%);
+  border-radius: 6px;
+  border: 1px solid #b7eb8f;
+  display: flex;
+  align-items: center;
+}
+
+.ready-tag {
+  margin: 0;
+}
+
+.ready-text {
+  font-size: 13px;
+  color: #262626;
+}
+
+.ready-text strong {
+  color: #52c41a;
+}
